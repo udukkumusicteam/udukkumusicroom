@@ -1,0 +1,41 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Clock3, RefreshCw } from 'lucide-react';
+import { AttendanceInterval, getMemberSessionDetail } from '@/lib/queries/member-sessions';
+import { formatUmrDateTime } from '@/lib/format/dates';
+
+export function MemberSessionDetail({ sessionId }: { sessionId: string }) {
+  const [result, setResult] = useState<Awaited<ReturnType<typeof getMemberSessionDetail>> | null>(null);
+  const [reload, setReload] = useState(0);
+  const load = useCallback(async () => setResult(await getMemberSessionDetail(sessionId)), [sessionId]);
+  useEffect(() => { void load(); }, [load, reload]);
+
+  if (!result) return <div className="state-panel" aria-live="polite"><div className="state-skeleton" /><p>Loading session details…</p></div>;
+  if (result.status === 'not_configured') return <StateMessage title="Session details are unavailable" message="No session details are available." />;
+  if (result.status === 'signed_out') return <StateMessage title="Sign in to view session evidence" message="Session records are private to your account." />;
+  if (result.status === 'error') return <div className="state-panel" role="alert"><h3>We couldn’t load session details</h3><p>{result.message}</p><button className="secondary-button" onClick={() => setReload(value => value + 1)}><RefreshCw size={15} /> Try again</button></div>;
+  if (!result.data) return <StateMessage title="This session isn’t available" message="It may not be assigned to your account, or the link may no longer be valid." />;
+
+  const { session, attendance, intervals } = result.data;
+  return <div className="session-detail-stack">
+    <Link className="back-link" href="/room/sessions"><ArrowLeft size={16} /> All sessions</Link>
+    <section className="card session-detail-card"><div className="section-kicker">SESSION DETAILS</div><h2>{session.title}</h2><p>{formatUmrDateTime(session.starts_at)} – {formatUmrDateTime(session.ends_at, { dateStyle: undefined, timeStyle: 'short' })}</p>
+      <div className="verdict-summary"><span>Attendance status</span><strong>{attendance?.status ?? 'Not recorded'}</strong></div>
+      {session.status === 'cancelled' || session.status === 'rescheduled' ? <p className="body-copy">Session status: {session.status}. {session.cancellation_or_change_reason || 'No reason has been recorded.'}</p> : null}
+      {attendance?.correction_reason && <div className="evidence-explanation"><strong>Correction or review note</strong><p>{attendance.correction_reason}</p></div>}
+      {attendance?.facilitator_note && <div className="evidence-explanation"><strong>Facilitator note</strong><p>{attendance.facilitator_note}</p></div>}
+      {attendance && attendance.status === 'invalid' && !attendance.correction_reason && !attendance.facilitator_note && <p className="body-copy">A specific reason has not been supplied with this attendance record. Contact the Udukku team to request a review.</p>}
+      {!attendance && <p className="body-copy">No attendance verdict is available for this session yet.</p>}
+    </section>
+    <section className="card"><div className="section-kicker">ATTENDANCE EVIDENCE</div><h2>Meeting intervals</h2>
+      {intervals.length ? <ul className="interval-list">{intervals.map((interval: AttendanceInterval) => <li key={interval.interval_id}><Clock3 size={16} aria-hidden="true" /><span>{formatUmrDateTime(interval.joined_at)} – {interval.left_at ? formatUmrDateTime(interval.left_at, { dateStyle: undefined, timeStyle: 'short' }) : 'No leave time recorded'}</span><small>{interval.source.replaceAll('_', ' ')} · {interval.verified ? 'verified source' : 'unverified source'}</small></li>)}</ul> : <p className="body-copy">No meeting intervals are available for this session.</p>}
+      <p className="micro-note">Intervals show source evidence. A link click alone is not proof of attendance.</p>
+    </section>
+  </div>;
+}
+
+function StateMessage({ title, message }: { title: string; message: string }) {
+  return <div className="state-panel"><h3>{title}</h3><p>{message}</p><Link className="secondary-button" href="/login">Member sign in</Link></div>;
+}
