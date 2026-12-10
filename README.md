@@ -25,9 +25,13 @@ The mobile navigation uses a slide-in menu; there is no fixed bottom tab bar. Em
 
 Udukku palette: Vivid Brown `#C13100`, Secondary Vivid Brown `#C44002`, Light Yellow `#FFF1C5`, Cream `#EDE9C5`, Light Orange `#FADFB5`, and Dark Azure `#082032`. Supplied logo artwork extracted from the Brand Guidelines is in `public/brand/udukku-logo-brown.png`. The guidelines identify HK Grotesk as primary typography, but the font file/licence was not supplied; the current frontend uses a system sans-serif fallback pending approved font delivery.
 
+## Database foundation status
+
+Local Supabase migrations and a role/RLS design are drafted in `supabase/migrations/`. They have not been executed or tested against PostgreSQL and have not been applied to any Supabase project. See `docs/DATABASE-FOUNDATION.md` before using them.
+
 ## Not implemented
 
-- Supabase Auth, database, RLS, APIs, data persistence, roles or authorization.
+- Supabase Auth connection, deployed database, verified RLS, APIs, data persistence, roles or authorization.
 - Zoom meetings, webhook verification, attendance reconciliation or camera-state tracking.
 - Production cashback calculations or payouts. A brochure-based helper and tests exist, but it is not connected to member records or payment workflows; no effective date is set.
 - Production email/notifications, payment processing, reporting exports, or deployment.
