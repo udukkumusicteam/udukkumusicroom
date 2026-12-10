@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import '@fontsource-variable/hanken-grotesk';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Udukku Music Room · Member preview',
+  title: 'Udukku Music Room · Member & Team Portal',
   description: 'A welcoming space to return to your music practice.',
 };
 

@@ -1,39 +1,68 @@
-# Udukku Music Room portal — frontend
+# Udukku Music Room
 
-A responsive frontend foundation for the Udukku Music Room member and team portals. The brand palette, supplied logo artwork and Udukku language come from the documents provided for this project. No sample participant records, invented attendance figures or fake session schedules are displayed.
+Udukku Music Room is a responsive member and team portal prototype for the Udukku online music practice community. This repository currently provides the UI, a browser-local team preview, a conservative brochure-derived cashback helper, and draft Supabase schema/RLS migrations. It is not connected to production authentication or data.
+
+## Requirements
+
+- Node.js 20 or later
+- npm
 
 ## Run locally
-
-Requirements: Node.js 20+ and npm.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Routes:
-- `/login` — member sign-in screen
-- `/` — redirects to member sign-in
+Open the URL printed by Next.js. If Supabase URL and anon key are configured, login calls Supabase Auth and checks `user_roles` before routing. Without those environment values, real sign-in is unavailable; clearly labelled preview links remain for UI review and are not access control.
+
+## Routes
+
+- `/login` — member preview entry
+- `/login/team` — team preview entry
 - `/room` — member Home
-- `/room/progress`, `/room/sessions`, `/room/rewards`, `/room/community`, `/room/profile` — member sections
-- `/manage` — management Overview
-- `/manage/participants`, `/manage/attendance`, `/manage/batches`, `/manage/sessions`, `/manage/cashback`, `/manage/payments`, `/manage/community`, `/manage/analytics`, `/manage/settings` — management modules
+- `/room/progress`, `/room/sessions`, `/room/sessions/[sessionId]`, `/room/rewards`, `/room/community`, `/room/profile` — member sections and shareable session detail
+- `/manage` — team overview
+- `/manage/participants`, `/manage/attendance`, `/manage/batches`, `/manage/sessions`, `/manage/cashback`, `/manage/payments`, `/manage/community`, `/manage/analytics`, `/manage/settings` — team modules
 
-The mobile navigation uses a slide-in menu; there is no fixed bottom tab bar. Empty states are shown when there is no connected data. Forms/actions are frontend-only and do not persist or authenticate.
+Member navigation uses responsive page/sidebar navigation, not a fixed bottom bar. The team portal keeps its modules in a fixed order, with a slide-in rail on small screens.
 
-## Confirmed visual references used
+## Tests and quality checks
 
-Udukku palette: Vivid Brown `#C13100`, Secondary Vivid Brown `#C44002`, Light Yellow `#FFF1C5`, Cream `#EDE9C5`, Light Orange `#FADFB5`, and Dark Azure `#082032`. Supplied logo artwork extracted from the Brand Guidelines is in `public/brand/udukku-logo-brown.png`. The guidelines identify HK Grotesk as primary typography, but the font file/licence was not supplied; the current frontend uses a system sans-serif fallback pending approved font delivery.
+```sh
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
 
-## Database foundation status
+The existing cashback helper tests cover brochure tiers, manual review, and evidence-pending behavior. Tailwind CSS v4 is configured; the portal's visual styling is predominantly hand-authored CSS.
 
-Local Supabase migrations and a role/RLS design are drafted in `supabase/migrations/`. They have not been executed or tested against PostgreSQL and have not been applied to any Supabase project. See `docs/DATABASE-FOUNDATION.md` before using them.
+## Preview data and security boundary
 
-## Not implemented
+Team entries are stored in the current browser's local storage and labelled as preview-only. They are not real member records, not shared across devices, and not reliable backups. Do not enter real personal or payment information. Attendance notes are not evidence; payment references do not confirm payment; community drafts are not published; cashback is a read-only brochure reference.
 
-- Supabase Auth connection, deployed database, verified RLS, APIs, data persistence, roles or authorization.
-- Zoom meetings, webhook verification, attendance reconciliation or camera-state tracking.
-- Production cashback calculations or payouts. A brochure-based helper and tests exist, but it is not connected to member records or payment workflows; no effective date is set.
-- Production email/notifications, payment processing, reporting exports, or deployment.
+## Database foundation
 
-The Source of Truth and Brand Guidelines contain decisions that must be confirmed before those systems are implemented. The Brand Guidelines are draft v0.1. The attached build prompt references absent design specs, SQL migrations, tests and screenshots; none were present in this checkout. This branch remains in the existing repository; no separate GitHub repository or production configuration has been created or changed.
+`supabase/migrations/0001_core_schema.sql` and `0002_rls.sql` are draft local migrations. They have not been applied to a Supabase project or SQL-executed/RLS-tested. The syntax was grammar-parsed only. No production system or public Udukku website has been changed. See [`docs/DATABASE-FOUNDATION.md`](docs/DATABASE-FOUNDATION.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and [`docs/RUNBOOK.md`](docs/RUNBOOK.md) before any backend work.
+
+## Branding
+
+The supplied Brand Guidelines identify Hanken Grotesk and Bodoni FLF Italic. Their subset-embedded PDF fonts are included as assets with a full Hanken fallback for missing glyphs. The visual tokens and Udukku language are based on the supplied Brand Guidelines and UMR brochure.
+
+## Production work still required
+
+- Reconcile the proposed schema with the approved data model and source documents; run migrations in an isolated disposable Supabase/Postgres environment and verify the full RLS role matrix.
+- Implement real Supabase Auth, server-side role checks, and route protection before real member data is used.
+- Add verified attendance evidence integration and an auditable reconciliation workflow. A meeting click is not attendance.
+- Resolve/approve cashback policy and evidence requirements before any production calculation or payout flow.
+- Replace browser-local preview persistence with tested server queries/actions, audit visibility, and authorized RLS-protected records.
+- Complete responsive/accessibility and end-to-end tests, and provide desktop/mobile screenshot evidence before release.
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — application layers and planned query boundary
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) — dated policy and product decisions
+- [`docs/RUNBOOK.md`](docs/RUNBOOK.md) — current safe operating boundary
+- [`docs/ENV.md`](docs/ENV.md) — environment variables and exposure
+- [`.env.example`](.env.example) — empty placeholders for the planned isolated Supabase connection
