@@ -29,7 +29,7 @@ Udukku palette: Vivid Brown `#C13100`, Secondary Vivid Brown `#C44002`, Light Ye
 
 - Supabase Auth, database, RLS, APIs, data persistence, roles or authorization.
 - Zoom meetings, webhook verification, attendance reconciliation or camera-state tracking.
-- Cashback calculation or payouts. Cashback logic must wait for an approved reconciled policy.
+- Production cashback calculations or payouts. A brochure-based helper and tests exist, but it is not connected to member records or payment workflows; no effective date is set.
 - Production email/notifications, payment processing, reporting exports, or deployment.
 
 The Source of Truth and Brand Guidelines contain decisions that must be confirmed before those systems are implemented. The Brand Guidelines are draft v0.1. The attached build prompt references absent design specs, SQL migrations, tests and screenshots; none were present in this checkout. This branch remains in the existing repository; no separate GitHub repository or production configuration has been created or changed.
