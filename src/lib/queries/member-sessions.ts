@@ -15,7 +15,7 @@ export type AttendanceInterval = {
   interval_id: string;
   joined_at: string;
   left_at: string | null;
-  source: 'zoom_webhook' | 'zoom_report' | 'manual';
+  source: string;
   verified: boolean;
 };
 export type AttendanceSummary = {
@@ -77,7 +77,7 @@ export async function getMemberSessionJoinUrl(sessionId: string): Promise<QueryR
   const { data: auth, error: authError } = await client.auth.getUser();
   if (authError) return { status: 'error', message: 'Meeting details could not be loaded.' };
   if (!auth.user) return { status: 'signed_out' };
-  const { data, error } = await client.from('zoom_meetings').select('join_url').eq('session_id', sessionId).maybeSingle();
+  const { data, error } = await client.from('session_meetings').select('join_url').eq('session_id', sessionId).maybeSingle();
   if (error) return { status: 'error', message: 'Meeting details could not be loaded.' };
   return { status: 'ready', data: typeof data?.join_url === 'string' ? data.join_url : null };
 }

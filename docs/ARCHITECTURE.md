@@ -10,9 +10,11 @@ The repository currently contains a Next.js 15 App Router prototype with member 
 - `src/lib/format/` contains timezone/currency/date helpers; `src/lib/constants/` contains approved shared copy and package definitions; `src/types/` will contain generated database types after the schema is validated.
 - `supabase/migrations/` is the source of the current local schema/RLS draft. No cashback calculation or payout implementation is currently connected to the UI.
 
-## Current schema status
+## Current schema and meeting-provider status
 
-The checked-in migrations are `0001_core_schema.sql` and `0002_rls.sql`. They define the local draft schema and RLS design, but have only been grammar-parsed; they have not been run against PostgreSQL, RLS-tested, or applied to a Supabase project. There is no `0003_logic.sql` in this checkout. Do not assume the schema described in an external build prompt matches this repository until it has been reconciled against the actual migrations and approved Udukku source documents.
+Migrations `0001_core_schema.sql` and `0002_rls.sql` were manually applied to the isolated development Supabase project according to the project owner; the owner reported all 23 tables have RLS enabled and the member-role SQL test returned `member`. This was not an independent live database or full role-matrix test. Migration `0003_provider_neutral_meeting_links.sql` adds the provider-neutral `session_meetings` table and copies any existing links from the legacy Zoom table. It has not been applied to Supabase. Never edit or rerun the historical migrations; apply reviewed additive migrations only after testing them against a disposable database.
+
+The member session query now reads provider-neutral meeting links. The old Zoom tables remain as legacy schema for rollback/data preservation. Google Meet is not integrated: there is no Google Workspace authorization, meeting creation, artifact ingestion, attendance verification, or camera-state verification. See `docs/GOOGLE-MEET-INTEGRATION-PLAN.md` for discovery gates and further implementation criteria.
 
 ## Preview data boundary
 

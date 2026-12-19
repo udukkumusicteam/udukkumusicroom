@@ -4,9 +4,9 @@
 
 The UMR brochure is the source for package-specific attendance tiers and the Brand Guidelines are the source for visual identity. For Habit 24-Day, 13 sessions is left for manual review because the brochure does not assign a tier. The helper withholds calculations while required attendance evidence is pending or the tier/input is unlisted. No production calculation, eligibility decision, or payout is enabled until policy details and evidence requirements are resolved and verified.
 
-## 2026-12-10 — Attendance evidence must not be inferred from a meeting click
+## 2026-12-10 — Google Meet is the intended provider; no attendance inference
 
-A Zoom link click is not attendance. No Zoom verification integration is connected. Do not imply attendance from a join click or camera-on status. Facilitator-recorded checks and verified integrations require explicit evidence, secure processing, and auditability.
+The product direction is Google Meet instead of Zoom. Session-link reads use a provider-neutral table/query, while historical Zoom schema objects remain pending a forward migration and data-preservation review. No Google Meet integration, Workspace access or evidence source has been verified. A meeting-link click is not attendance; joining/leaving data does not prove camera-on time. Keep attendance pending/manual where evidence or policy is unavailable, and require secure, auditable processing before decisions.
 
 ## 2026-12-10 — No fabricated operational records
 

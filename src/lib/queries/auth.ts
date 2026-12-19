@@ -1,29 +1,39 @@
+'use client';
+
 import { createClient } from '@/lib/supabase/browser';
 
 export type PortalAudience = 'member' | 'team';
 export type SignInResult = { ok: true; destination: '/room' | '/manage' } | { ok: false; message: string };
 
+/** Sign in through the browser's Supabase client so its SSR-compatible session cookies are persisted.
+ * Portal roles are checked by middleware on the protected destination, not by this client query.
+ */
 export async function signInToPortal(email: string, password: string, audience: PortalAudience): Promise<SignInResult> {
   const client = createClient();
   if (!client) return { ok: false, message: 'Secure sign-in is not configured. Please contact the portal administrator.' };
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
-  if (error || !data.user) return { ok: false, message: error?.message ?? 'Sign-in could not be completed. Check your details and try again.' };
+  if (audience !== 'member' && audience !== 'team') return { ok: false, message: 'Choose a valid portal and try again.' };
+  if (!email.trim() || !password) return { ok: false, message: 'Enter your email address and password.' };
 
-  const { data: roles, error: roleError } = await client.from('user_roles').select('role').eq('user_id', data.user.id);
-  const validRole = (roles ?? []).some(row => audience === 'team'
-    ? ['admin', 'finance', 'facilitator'].includes(String(row.role))
-    : String(row.role) === 'member');
-  if (roleError || !validRole) {
-    await client.auth.signOut();
-    return { ok: false, message: roleError ? `Your access role could not be checked (Supabase error code ${roleError.code || 'unknown'}). Contact the Udukku team.` : 'This account is not assigned to this portal.' };
+  try {
+    const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      const detail = error.message.toLowerCase();
+      if (detail.includes('invalid login credentials') || detail.includes('email not confirmed')) {
+        return { ok: false, message: 'Email or password is incorrect, or the account email needs confirmation. Check the account in Supabase and try again.' };
+      }
+      if (detail.includes('too many requests')) return { ok: false, message: 'Too many sign-in attempts. Please wait a few minutes and try again.' };
+      return { ok: false, message: 'Supabase could not complete sign-in. Check the project configuration and try again.' };
+    }
+    return { ok: true, destination: audience === 'team' ? '/manage' : '/room' };
+  } catch {
+    return { ok: false, message: 'Could not connect to secure sign-in. Check your connection and try again.' };
   }
-  return { ok: true, destination: audience === 'team' ? '/manage' : '/room' };
 }
 
 export async function signOutFromPortal(): Promise<void> {
   const client = createClient();
   if (!client) return;
-  try { await client.auth.signOut(); } catch { /* Always clear the local route; middleware will enforce the next request. */ }
+  try { await client.auth.signOut(); } catch { /* Always clear the local route; middleware enforces the next request. */ }
 }
 
 export async function updatePassword(password: string): Promise<{ ok: boolean; message: string }> {

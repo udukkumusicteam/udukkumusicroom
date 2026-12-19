@@ -1,34 +1,46 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { signInToPortal } from '@/lib/queries/auth';
 
-type Props = { audience: 'member' | 'team' };
+type Props = { audience: 'member' | 'team'; initialMessage?: string };
 
-export function PortalSignInForm({ audience }: Props) {
-  const router = useRouter();
+export function PortalSignInForm({ audience, initialMessage = '' }: Props) {
   const [reveal, setReveal] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(initialMessage);
+  useEffect(() => { if (initialMessage) setMessage(initialMessage); }, [initialMessage]);
   const [busy, setBusy] = useState(false);
   const team = audience === 'team';
-  const previewAvailable = !process.env.NEXT_PUBLIC_SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const previewAvailable = process.env.NODE_ENV !== 'production' && !process.env.NEXT_PUBLIC_SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage('');
     const form = new FormData(event.currentTarget);
     setBusy(true);
-    const result = await signInToPortal(String(form.get('email') ?? ''), String(form.get('password') ?? ''), audience);
-    if (!result.ok) {
-      setMessage(result.message);
+    let timeoutId: number | undefined;
+    try {
+      const result = await Promise.race([
+        signInToPortal(String(form.get('email') ?? ''), String(form.get('password') ?? ''), audience),
+        new Promise<Awaited<ReturnType<typeof signInToPortal>>>(resolve => {
+          timeoutId = window.setTimeout(() => resolve({ ok: false, message: 'Secure sign-in is taking too long. Check the connection and try again.' }), 15_000);
+        }),
+      ]);
+      if (!result.ok) {
+        setMessage(result.message);
+        setBusy(false);
+        return;
+      }
+      // Full navigation lets middleware verify the just-written auth cookies before rendering the protected route.
+      window.location.assign(result.destination);
+    } catch {
+      setMessage('Could not complete sign-in. Check the connection and try again.');
       setBusy(false);
-      return;
+    } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     }
-    router.replace(result.destination);
-    router.refresh();
   }
 
   return <>
