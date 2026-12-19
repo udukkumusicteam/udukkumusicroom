@@ -100,7 +100,10 @@ export async function listCanonicalParticipants(search = ''): Promise<Result<Par
   const term = search.trim().replace(/[,%()]/g, ' ');
   if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%,participant_code.ilike.%${term}%`);
   const { data: participants, error } = await query;
-  if (error) return { ok: false, message: 'Participant records could not be loaded. Check migration 0006 and participant access policies.' };
+  if (error) {
+    console.error('[participants:list] participant query failed', { code: error.code, message: error.message, hint: error.hint });
+    return { ok: false, message: 'Participant records could not be loaded. Check migration 0006 and participant access policies.' };
+  }
   const ids = (participants ?? []).map(row => row.participant_id);
   if (!ids.length) return { ok: true, data: [] };
   const facilitatorOnly = team.data.roles.has('facilitator') && !team.data.roles.has('admin') && !team.data.roles.has('community_growth');
