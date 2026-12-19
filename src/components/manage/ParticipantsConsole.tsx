@@ -66,7 +66,10 @@ export function ParticipantsConsole() {
     setLoading(true); setError('');
     try {
       const [result, permissionResult] = await Promise.all([listCanonicalParticipants(term), getParticipantPermissions()]);
-      if (result.ok) setPeople(result.data); else setError(result.message);
+      if (result.ok) {
+        setPeople(result.data);
+        setSelected(current => current ? result.data.find(person => person.participant_id === current.participant_id) ?? current : current);
+      } else setError(result.message);
       if (permissionResult.ok) { setCanAdminister(permissionResult.data.canAdminister); setCanManageBasics(permissionResult.data.canManageBasics); setCanFacilitate(permissionResult.data.canFacilitate); }
     } catch { setError('Participant records could not be loaded. Please try again.'); }
     finally { setLoading(false); }
@@ -343,6 +346,7 @@ export function ParticipantsConsole() {
         <div className="dialog-actions"><button type="button" className="manage-outline" onClick={close} disabled={busy}>Cancel</button>{possibleDuplicates.length>0&&<button type="button" className="manage-outline" disabled={busy} onClick={event=>{duplicateConfirmation.current=true;event.currentTarget.form?.requestSubmit();}}>Create separate record anyway</button>}<button className="manage-primary" type="submit" disabled={busy}>{busy?'Saving…':'Create Lead'}</button></div>
       </form></>}
       {(view==='profile'||view==='edit')&&selected&&<>
+        {view==='profile'&&notice&&<p className="login-message" role="status" aria-live="polite">{notice}</p>}
         <div className="participant-profile-summary"><strong>{selected.full_name}</strong><code>{selected.participant_code}</code><span className={`participant-status status-${selected.registration_status}`}>{selected.registration_status}</span><span>{selected.email||selected.phone||'No contact information'}</span></div>
         {view==='edit'?<form className="manage-form participant-form" onSubmit={event=>void saveParticipantDetails(event)}>
           <label>Full name<input required value={values.full_name} onChange={event=>update('full_name',event.target.value)}/></label><label>Email<input type="email" value={values.email??''} onChange={event=>update('email',event.target.value)}/></label><label>Phone<input value={values.phone??''} onChange={event=>update('phone',event.target.value)}/></label><label>WhatsApp<input value={values.whatsapp_number??''} onChange={event=>update('whatsapp_number',event.target.value)}/></label><label>City<input value={values.city??''} onChange={event=>update('city',event.target.value)}/></label><label>Instrument/style<input value={values.instrument_or_style??''} onChange={event=>update('instrument_or_style',event.target.value)}/></label><label>Experience<input value={values.experience_level??''} onChange={event=>update('experience_level',event.target.value)}/></label><label>Musical goals<textarea value={values.musical_goals??''} onChange={event=>update('musical_goals',event.target.value)}/></label><label>Returning after a break<select value={values.returning_after_break===null?'':String(values.returning_after_break)} onChange={event=>setValues(prev=>({...prev,returning_after_break:event.target.value===''?null:event.target.value==='true'}))}><option value="">Not specified</option><option value="true">Yes</option><option value="false">No</option></select></label><label>Practice requirements<textarea value={values.practice_requirements??''} onChange={event=>update('practice_requirements',event.target.value)}/></label><label>Enquiry details<textarea value={values.enquiry_details??''} onChange={event=>update('enquiry_details',event.target.value)}/></label>
