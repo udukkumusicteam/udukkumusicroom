@@ -11,6 +11,7 @@ import {
 import { emptyPortalData, PortalData, PortalRecord, readPortalData, writePortalData } from '@/lib/portal-demo-store';
 import { signOutFromPortal } from '@/lib/queries/auth';
 import { MembersManager } from '@/components/manage/MembersManager';
+import { getOverviewCounts } from '@/app/(manage)/manage/overview/actions';
 
 type Item = { label: string; icon: typeof LayoutDashboard };
 type Field = { key: string; label: string; type?: string; required?: boolean; options?: string[]; source?: string; help?: string };
@@ -76,11 +77,30 @@ export default function ManagePage() {
   const [editId, setEditId] = useState('');
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState('');
+  const [overviewCounts, setOverviewCounts] = useState<{ participants: number; activeMemberships: number; batches: number; upcomingSessions: number; attendanceRecords: number; communityItems: number } | null>(null);
+  const [overviewError, setOverviewError] = useState('');
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewRefresh, setOverviewRefresh] = useState(0);
   const [values, setValues] = useState<Record<string, string>>({});
   const config = content[active] ?? { eyebrow: 'YOUR MUSIC ROOM', title: 'Overview', detail: 'Your Music Room at a glance.', action: '', fields: [] };
 
   useEffect(() => { setData(readPortalData()); setReady(true); }, []);
   useEffect(() => { if (ready) writePortalData(data); }, [data, ready]);
+  useEffect(() => {
+    if (active !== 'Overview') return;
+    let cancelled = false;
+    setOverviewLoading(true);
+    setOverviewError('');
+    void getOverviewCounts().then(result => {
+      if (cancelled) return;
+      if (result.ok) setOverviewCounts(result.data);
+      else setOverviewError(result.message);
+      setOverviewLoading(false);
+    }).catch(() => {
+      if (!cancelled) { setOverviewError('Analytics could not be loaded. Please try again.'); setOverviewLoading(false); }
+    });
+    return () => { cancelled = true; };
+  }, [active, overviewRefresh]);
   const records = data[active] ?? emptyPortalData.Participants;
   const filtered = useMemo(() => records.filter(row => JSON.stringify(row.fields).toLowerCase().includes(search.toLowerCase())), [records, search]);
   const notify = (text: string) => { setNotice(text); window.setTimeout(() => setNotice(''), 3000); };
@@ -115,8 +135,16 @@ export default function ManagePage() {
       <div className="manage-content">
         <div className="manage-page-heading"><div><div className="section-kicker">{active === 'Overview' ? 'YOUR MUSIC ROOM' : config.eyebrow}</div><h1>{active === 'Overview' ? 'Overview' : config.title}</h1><p>{config.detail}</p></div>{config.action && active !== 'Participants' && <button className="manage-primary" onClick={() => openCreate()}><Plus size={16} />{config.action}</button>}</div>
         {active === 'Participants' ? <MembersManager /> : active === 'Overview' ? <>
-          <div className="manage-metrics">{['Participants','Batches','Sessions','Community'].map(label => <button className="manage-metric" key={label} onClick={() => select(label)}><span>{label}</span><strong>{data[label].length}</strong><small>entries <ArrowRight size={13} /></small></button>)}</div>
-          <div className="manage-shortcuts">{['Participants','Batches','Sessions','Attendance','Cashback','Payments','Community','Analytics','Settings'].map(label => <button key={label} onClick={() => select(label)}><span><strong>{label}</strong><small>Open {label.toLowerCase()} workspace</small></span><ArrowRight size={15} /></button>)}</div>
+          {overviewError ? <div className="members-state" role="alert"><h2>Overview analytics unavailable</h2><p>{overviewError}</p><button className="manage-outline" onClick={() => { setOverviewCounts(null); setOverviewRefresh(value => value + 1); }}>Try again</button></div> : null}
+          <div className="manage-metrics" aria-live="polite">{[
+            { label: 'Participants', count: overviewCounts?.participants, route: 'Participants', note: 'member accounts' },
+            { label: 'Active memberships', count: overviewCounts?.activeMemberships, route: 'Participants', note: 'current records' },
+            { label: 'Active batches', count: overviewCounts?.batches, route: 'Batches', note: 'groups' },
+            { label: 'Upcoming sessions', count: overviewCounts?.upcomingSessions, route: 'Sessions', note: 'scheduled' },
+            { label: 'Attendance records', count: overviewCounts?.attendanceRecords, route: 'Attendance', note: 'records' },
+            { label: 'Community items', count: overviewCounts?.communityItems, route: 'Community', note: 'announcements and events' },
+          ].map(metric => <button className="manage-metric" key={metric.label} onClick={() => select(metric.route)}><span>{metric.label}</span><strong>{overviewLoading ? '—' : metric.count ?? 0}</strong><small>{metric.note} <ArrowRight size={13} /></small></button>)}</div>
+          <div className="manage-shortcuts">{['Participants','Attendance','Batches','Sessions','Cashback','Payments','Community','Analytics','Settings'].map(label => <button key={label} onClick={() => select(label)}><span><strong>{label}</strong><small>Open {label.toLowerCase()} workspace</small></span><ArrowRight size={15} /></button>)}</div>
         </> : active === 'Cashback' ? <>
           <section className="manage-cashback-rules"><div className="section-kicker">BROCHURE ATTENDANCE BANDS</div><h2>Current package tiers</h2><div className="manage-rule-grid"><p><strong>Habit 8-Day</strong><span>0–4: 0% · 5–6: 50% · 7–8: 90%</span></p><p><strong>Habit 12-Day</strong><span>0–6: 0% · 7–10: 50% · 11–12: 90%</span></p><p><strong>Habit 24-Day</strong><span>0–12: 0% · 13: manual review · 14–20: 50% · 21–24: 90%</span></p></div></section>
         </> : active === 'Analytics' ? <>
