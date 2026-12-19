@@ -77,6 +77,16 @@ export async function getMemberSessionJoinUrl(sessionId: string): Promise<QueryR
   const { data: auth, error: authError } = await client.auth.getUser();
   if (authError) return { status: 'error', message: 'Meeting details could not be loaded.' };
   if (!auth.user) return { status: 'signed_out' };
+  const { data: sessionLink, error: sessionLinkError } = await client.from('participant_session_meetings')
+    .select('join_url').eq('session_id', sessionId).eq('user_id', auth.user.id).maybeSingle();
+  if (sessionLinkError) return { status: 'error', message: 'Meeting details could not be loaded.' };
+  if (typeof sessionLink?.join_url === 'string') return { status: 'ready', data: sessionLink.join_url };
+
+  const { data: memberLink, error: memberLinkError } = await client.from('member_meeting_links')
+    .select('join_url').eq('user_id', auth.user.id).eq('provider', 'google_meet').maybeSingle();
+  if (memberLinkError) return { status: 'error', message: 'Meeting details could not be loaded.' };
+  if (typeof memberLink?.join_url === 'string') return { status: 'ready', data: memberLink.join_url };
+
   const { data, error } = await client.from('session_meetings').select('join_url').eq('session_id', sessionId).maybeSingle();
   if (error) return { status: 'error', message: 'Meeting details could not be loaded.' };
   return { status: 'ready', data: typeof data?.join_url === 'string' ? data.join_url : null };
