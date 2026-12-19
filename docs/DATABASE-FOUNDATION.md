@@ -6,7 +6,7 @@ These migrations define a proposed UMR schema based on the supplied project requ
 
 - `supabase/migrations/0001_core_schema.sql` — relational tables, foreign keys, useful indexes, timestamp fields, audit triggers, and the four package catalogue records copied from the brochure.
 - `supabase/migrations/0002_rls.sql` — Auth-user profile/member-role provisioning, role helper functions, row-level policies, and deliberately restricted browser grants.
-- `supabase/migrations/0003_provider_neutral_meeting_links.sql` — additive provider-neutral `session_meetings` read model, scoped authenticated read policy, and copy-forward of any existing Zoom meeting links. It is not yet applied to the development project.
+- `supabase/migrations/0003_provider_neutral_meeting_links.sql` — additive provider-neutral `session_meetings` read model, scoped authenticated read policy, and copy-forward of any existing Zoom meeting links. The project owner reported applying it successfully to the development project and confirmed RLS plus its SELECT policy.
 
 No participants, subscriptions, batches, sessions, attendance, payments, cashback runs, or payouts are seeded.
 

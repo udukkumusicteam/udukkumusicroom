@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { emptyPortalData, PortalData, PortalRecord, readPortalData, writePortalData } from '@/lib/portal-demo-store';
 import { signOutFromPortal } from '@/lib/queries/auth';
+import { MembersManager } from '@/components/manage/MembersManager';
 
 type Item = { label: string; icon: typeof LayoutDashboard };
 type Field = { key: string; label: string; type?: string; required?: boolean; options?: string[]; source?: string; help?: string };
@@ -26,7 +27,7 @@ const paths: Record<string, string> = {
   Payments: '/manage/payments', Community: '/manage/community', Analytics: '/manage/analytics', Settings: '/manage/settings',
 };
 const content: Record<string, { eyebrow: string; title: string; detail: string; action: string; fields: Field[] }> = {
-  Participants: { eyebrow: 'MEMBERSHIP', title: 'Participants', detail: 'Manage participant profiles.', action: 'Add participant', fields: [
+  Participants: { eyebrow: 'MEMBERSHIP', title: 'Members', detail: 'Invite members and manage their profiles.', action: 'Invite member', fields: [
     { key: 'name', label: 'Name', required: true }, { key: 'email', label: 'Email', type: 'email' },
     { key: 'package', label: 'Package', type: 'select', options: ['Habit 8-Day', 'Habit 12-Day', 'Habit 24-Day'] },
   ] },
@@ -112,8 +113,8 @@ export default function ManagePage() {
     <section className="manage-main">
       <header className="manage-topbar"><button className="manage-menu" aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={21} /></button><div className="manage-crumb">Team portal <span>/</span> <b>{active}</b></div><div className="manage-top-actions"><button aria-label="Notifications" onClick={() => notify('You have no new notifications.')}><Bell size={18} /></button><button className="manage-user" onClick={() => select('Settings')}><span className="staff-avatar"><ShieldCheck size={16} /></span><span>Udukku team</span><ChevronDown size={14} /></button></div></header>
       <div className="manage-content">
-        <div className="manage-page-heading"><div><div className="section-kicker">{active === 'Overview' ? 'YOUR MUSIC ROOM' : config.eyebrow}</div><h1>{active === 'Overview' ? 'Overview' : config.title}</h1><p>{config.detail}</p></div>{config.action && <button className="manage-primary" onClick={() => openCreate()}><Plus size={16} />{config.action}</button>}</div>
-        {active === 'Overview' ? <>
+        <div className="manage-page-heading"><div><div className="section-kicker">{active === 'Overview' ? 'YOUR MUSIC ROOM' : config.eyebrow}</div><h1>{active === 'Overview' ? 'Overview' : config.title}</h1><p>{config.detail}</p></div>{config.action && active !== 'Participants' && <button className="manage-primary" onClick={() => openCreate()}><Plus size={16} />{config.action}</button>}</div>
+        {active === 'Participants' ? <MembersManager /> : active === 'Overview' ? <>
           <div className="manage-metrics">{['Participants','Batches','Sessions','Community'].map(label => <button className="manage-metric" key={label} onClick={() => select(label)}><span>{label}</span><strong>{data[label].length}</strong><small>entries <ArrowRight size={13} /></small></button>)}</div>
           <div className="manage-shortcuts">{['Participants','Batches','Sessions','Attendance','Cashback','Payments','Community','Analytics','Settings'].map(label => <button key={label} onClick={() => select(label)}><span><strong>{label}</strong><small>Open {label.toLowerCase()} workspace</small></span><ArrowRight size={15} /></button>)}</div>
         </> : active === 'Cashback' ? <>
