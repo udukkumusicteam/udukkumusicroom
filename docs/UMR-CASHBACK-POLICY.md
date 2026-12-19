@@ -39,5 +39,5 @@ Fees used by the helper: Habit 8-Day ₹799/month, Habit 12-Day ₹999/month, Ha
 - The helper accepts only an internally derived count of valid attendance records and an evidence-complete flag. It must never accept a count or refund submitted by a member-facing client.
 - It returns no refund amount while evidence is pending, for unknown/out-of-range inputs, or for an unlisted tier.
 - There is no effective date in the brochure. Do not back-apply this interpretation to historical months. A responsible administrator must set a version effective date before a production monthly calculation/payout run.
-- Camera-on verification is not implemented. The 40-minute threshold is a conservative interpretation, not proof that the current Zoom setup can verify it.
+- Camera-on verification is not implemented. The 40-minute threshold is a conservative interpretation, not proof that a future Google Meet integration can verify it.
 - The brochure's “you would be paying ₹99 a month” line does not match exact fee arithmetic for all packages. The helper calculates refunds only and does not display a net monthly price.
