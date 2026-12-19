@@ -49,7 +49,7 @@ export async function middleware(request: NextRequest) {
     return response;
   }
   const roleSet = new Set((roles ?? []).map(row => row.role as string));
-  const isStaff = ['facilitator', 'admin', 'finance'].some(role => roleSet.has(role));
+  const isStaff = ['facilitator', 'admin', 'finance', 'community_growth'].some(role => roleSet.has(role));
   const isMemberRole = roleSet.has('member');
 
   if (!isStaff && !isMemberRole) {
