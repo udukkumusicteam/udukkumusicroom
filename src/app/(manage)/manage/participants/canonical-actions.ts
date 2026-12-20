@@ -205,7 +205,7 @@ export async function createParticipantLead(input: NewParticipant, confirmPossib
     returning_after_break: input.returning_after_break ?? null, practice_requirements: clean(input.practice_requirements),
     enquiry_details: clean(input.enquiry_details), registration_source: clean(input.registration_source), created_by: team.data.userId,
   }).select('participant_id,participant_code,auth_user_id,full_name,email,phone,whatsapp_number,city,registration_date,registration_status,administrative_status,instrument_or_style,experience_level,musical_goals,returning_after_break,practice_requirements,enquiry_details,registration_source,created_at').single();
-  if (error || !data) return { ok: false, message: 'Participant lead could not be created.' };
+  if (error || !data) return { ok: false, message: `Participant lead could not be created: ${error?.message ?? 'the database returned no participant row'}${error?.code ? ` (code ${error.code})` : ''}` };
   await team.data.client.from('participant_activity').insert({ participant_id: data.participant_id, action: 'participant_created', after_data: { registration_status: 'lead' }, actor_user_id: team.data.userId });
   revalidatePath('/manage/participants');
   return { ok: true, data: { participant: data as ParticipantRow, possibleDuplicates: matches } };
