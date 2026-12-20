@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Clock3, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Clock3, ExternalLink, RefreshCw } from 'lucide-react';
 import { AttendanceInterval, getMemberSessionDetail } from '@/lib/queries/member-sessions';
 import { formatUmrDateTime } from '@/lib/format/dates';
 
@@ -18,10 +18,11 @@ export function MemberSessionDetail({ sessionId }: { sessionId: string }) {
   if (result.status === 'error') return <div className="state-panel" role="alert"><h3>We couldn’t load session details</h3><p>{result.message}</p><button className="secondary-button" onClick={() => setReload(value => value + 1)}><RefreshCw size={15} /> Try again</button></div>;
   if (!result.data) return <StateMessage title="This session isn’t available" message="It may not be assigned to your account, or the link may no longer be valid." />;
 
-  const { session, attendance, intervals } = result.data;
+  const { session, attendance, intervals, meetingUrl } = result.data;
   return <div className="session-detail-stack">
     <Link className="back-link" href="/room/sessions"><ArrowLeft size={16} /> All sessions</Link>
     <section className="card session-detail-card"><div className="section-kicker">SESSION DETAILS</div><h2>{session.title}</h2><p>{formatUmrDateTime(session.starts_at)} – {formatUmrDateTime(session.ends_at, { dateStyle: undefined, timeStyle: 'short' })}</p>
+      {meetingUrl&&['upcoming','live'].includes(session.status)&&<a className="sessions-secondary" href={meetingUrl} target="_blank" rel="noreferrer">Join session meeting <ExternalLink size={14}/></a>}
       <div className="verdict-summary"><span>Attendance status</span><strong>{attendance?.status ?? 'Not recorded'}</strong></div>
       {session.status === 'cancelled' || session.status === 'rescheduled' ? <p className="body-copy">Session status: {session.status}. {session.cancellation_or_change_reason || 'No reason has been recorded.'}</p> : null}
       {attendance?.correction_reason && <div className="evidence-explanation"><strong>Correction or review note</strong><p>{attendance.correction_reason}</p></div>}
