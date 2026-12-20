@@ -337,6 +337,36 @@ export async function cancelParticipantMembership(input: { membership_id:string;
   return { ok:true,data:{cancellation_id:data} };
 }
 
+export async function deleteParticipantLoginAccount(participantId: string): Promise<Result<{ deleted: true }>> {
+  const team = await getTeam(['admin']);
+  if (!team.ok) return team;
+  if (!isUuid(participantId)) return { ok:false,message:'That participant could not be found.' };
+  const { data: participant, error } = await team.data.client.from('participants').select('participant_id,auth_user_id,full_name,participant_code').eq('participant_id',participantId).maybeSingle();
+  if (error || !participant) return { ok:false,message:'Participant record could not be loaded.' };
+  if (!participant.auth_user_id) return { ok:false,message:'This participant has no linked login account.' };
+  if (participant.auth_user_id===team.data.userId) return { ok:false,message:'You cannot delete your own team login from participant management.' };
+  const { data: targetRoles, error: roleError } = await team.data.client.from('user_roles').select('role').eq('user_id',participant.auth_user_id);
+  if (roleError) return { ok:false,message:'The linked account roles could not be verified.' };
+  const roles = new Set((targetRoles??[]).map(row=>String(row.role)));
+  if (!roles.has('member') || ['admin','finance','facilitator'].some(role=>roles.has(role))) {
+    return { ok:false,message:'This action is limited to member-only login accounts. Team accounts must be managed separately.' };
+  }
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return { ok:false,message:'Account deletion needs the server-only Supabase service key configured by the administrator.' };
+  try {
+    const admin=createAdminClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+    const {error:deleteError}=await admin.auth.admin.deleteUser(participant.auth_user_id);
+    if(deleteError) return {ok:false,message:'Supabase could not delete the login account. The participant record and its history were not deleted.'};
+    await team.data.client.from('participant_activity').insert({participant_id:participant.participant_id,action:'participant_login_account_deleted',reason:'Member login account deleted by an administrator; participant and business history retained.',actor_user_id:team.data.userId});
+    revalidatePath('/manage/participants');
+    revalidatePath('/room');
+    return {ok:true,data:{deleted:true}};
+  } catch {
+    return {ok:false,message:'The account deletion service could not be reached.'};
+  }
+}
+
 export async function inviteExistingParticipant(participantId: string): Promise<Result<{ email: string }>> {
   const team = await getTeam(['admin']);
   if (!team.ok) return team;
