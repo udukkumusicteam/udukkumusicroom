@@ -73,7 +73,7 @@ export async function getAttendanceDashboard():Promise<Result<AttendanceDashboar
   return {ok:true,data:{canEdit:team.data.roles.has('admin')||team.data.roles.has('facilitator'),sessions:data,metrics:{scheduled:eligibleSessions.length,completed:eligibleSessions.filter(row=>row.status==='completed').length,today:todaySessions.length,expected,present,absent,attendanceRate:expected?Math.round(present/expected*100):0,pending,review,participantsWithIssues}}};
 }
 
-export type AttendanceSheetRow={attendance_id:string|null;participant_id:string;participant_code:string;participant_name:string;roster_status:string;membership_id:string|null;attendance_detail_status:string|null;verification_status:string|null;cashback_qualification_status:string|null;total_meeting_seconds:number|null;unresolved_interval_count:number;first_join_at:string|null;last_leave_at:string|null;total_rejoins:number;checkpoints:Array<{checkpoint_id:string;checkpoint_type:string;checkpoint_status:string;marked_at:string;notes:string|null}>};
+export type AttendanceSheetRow={attendance_id:string|null;participant_id:string;participant_code:string;participant_name:string;roster_status:string;membership_id:string|null;attendance_detail_status:string|null;verification_status:string|null;cashback_qualification_status:string|null;camera_verification_status:string|null;verified_video_seconds:number|null;total_meeting_seconds:number|null;unresolved_interval_count:number;first_join_at:string|null;last_leave_at:string|null;total_rejoins:number;checkpoints:Array<{checkpoint_id:string;checkpoint_type:string;checkpoint_status:string;marked_at:string;notes:string|null}>};
 export type AttendanceSessionSheet={session:AttendanceDashboardSession;rows:AttendanceSheetRow[];canEdit:boolean};
 
 export async function getAttendanceSessionSheet(sessionId:string):Promise<Result<AttendanceSessionSheet>> {
@@ -83,7 +83,7 @@ export async function getAttendanceSessionSheet(sessionId:string):Promise<Result
   if(sessionError||!session)return {ok:false,message:'Session could not be loaded or you are not assigned to it.'};
   const [rosterResult,attendanceResult]=await Promise.all([
     team.data.client.from('session_participants').select('participant_id,roster_status,participants(participant_id,participant_code,full_name)').eq('session_id',sessionId).order('created_at'),
-    team.data.client.from('attendance').select('attendance_id,participant_id,membership_id,attendance_detail_status,verification_status,cashback_qualification_status').eq('session_id',sessionId),
+    team.data.client.from('attendance').select('attendance_id,participant_id,membership_id,attendance_detail_status,verification_status,cashback_qualification_status,camera_verification_status,verified_video_seconds').eq('session_id',sessionId),
   ]);
   if(rosterResult.error||attendanceResult.error)return {ok:false,message:'Session roster or attendance records could not be loaded.'};
   const attendanceRows=attendanceResult.data??[];const ids=attendanceRows.map(row=>row.attendance_id);
@@ -98,7 +98,7 @@ export async function getAttendanceSessionSheet(sessionId:string):Promise<Result
   const rows:AttendanceSheetRow[]=(rosterResult.data??[]).map(item=>{
     const person=Array.isArray(item.participants)?item.participants[0]:item.participants;
     const record=attendances.get(item.participant_id);const duration=record?durations.get(record.attendance_id):undefined;
-    return {attendance_id:record?.attendance_id??null,participant_id:item.participant_id,participant_code:person?.participant_code??'',participant_name:person?.full_name??'Participant',roster_status:item.roster_status,membership_id:record?.membership_id??null,attendance_detail_status:record?.attendance_detail_status??null,verification_status:record?.verification_status??null,cashback_qualification_status:record?.cashback_qualification_status??null,total_meeting_seconds:duration?.total_meeting_seconds??null,unresolved_interval_count:duration?.unresolved_interval_count??0,first_join_at:duration?.first_join_at??null,last_leave_at:duration?.last_leave_at??null,total_rejoins:duration?.total_rejoins??0,checkpoints:record?checkpoints.get(record.attendance_id)??[]:[]};
+    return {attendance_id:record?.attendance_id??null,participant_id:item.participant_id,participant_code:person?.participant_code??'',participant_name:person?.full_name??'Participant',roster_status:item.roster_status,membership_id:record?.membership_id??null,attendance_detail_status:record?.attendance_detail_status??null,verification_status:record?.verification_status??null,cashback_qualification_status:record?.cashback_qualification_status??null,camera_verification_status:record?.camera_verification_status??null,verified_video_seconds:record?.verified_video_seconds??null,total_meeting_seconds:duration?.total_meeting_seconds??null,unresolved_interval_count:duration?.unresolved_interval_count??0,first_join_at:duration?.first_join_at??null,last_leave_at:duration?.last_leave_at??null,total_rejoins:duration?.total_rejoins??0,checkpoints:record?checkpoints.get(record.attendance_id)??[]:[]};
   });
   const batch=Array.isArray(session.batches)?session.batches[0]:session.batches;
   const base=rows.reduce((x,row)=>({expected_count:x.expected_count+1,present_count:x.present_count+(['present','late','left_early'].includes(row.attendance_detail_status??'')?1:0),absent_count:x.absent_count+(row.attendance_detail_status==='absent'?1:0),pending_count:x.pending_count+(['not_verified','pending_verification'].includes(row.verification_status??'')?1:0),review_count:x.review_count+(row.verification_status==='needs_review'?1:0)}),{expected_count:0,present_count:0,absent_count:0,pending_count:0,review_count:0});
@@ -130,4 +130,11 @@ export async function markAttendanceCheckpoint(input:{session_id:string;particip
   if(error||!data)return {ok:false,message:error?.message??'Attendance checkpoint could not be saved.'};
   revalidatePath('/manage/attendance');
   return {ok:true,data:{attendance_id:data}};
+}
+
+export async function reviewAttendanceEvidence(input:{attendance_id:string;decision:'verified'|'pending_verification'|'does_not_qualify';camera_seconds:number|null;verify_intervals:boolean;reason:string}):Promise<Result<{reviewed:true}>>{
+ const team=await getTeam(['admin','facilitator']);if(!team.ok)return team;
+ if(!/^[0-9a-f-]{36}$/i.test(input.attendance_id)||!['verified','pending_verification','does_not_qualify'].includes(input.decision)||!input.reason.trim()||(input.camera_seconds!==null&&(!Number.isInteger(input.camera_seconds)||input.camera_seconds<0)))return{ok:false,message:'Enter a valid evidence review and a reason.'};
+ const {data,error}=await team.data.client.rpc('review_attendance_evidence',{_attendance_id:input.attendance_id,_decision:input.decision,_camera_seconds:input.camera_seconds,_verify_intervals:input.verify_intervals,_reason:input.reason.trim()});
+ if(error||data!==true)return{ok:false,message:error?.message??'Attendance evidence review was not saved.'};revalidatePath('/manage/attendance');revalidatePath('/manage/cashback');return{ok:true,data:{reviewed:true}};
 }

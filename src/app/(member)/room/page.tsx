@@ -5,6 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { MemberSessionDetail } from '@/components/member/MemberSessionDetail';
 import { MemberSessionList } from '@/components/member/MemberSessionList';
+import { MemberCashbackPanel } from '@/components/member/MemberCashbackPanel';
+import { MyBatchPanel } from '@/components/member/MyBatchPanel';
 import { NextSessionHero } from '@/components/member/NextSessionHero';
 import { signOutFromPortal } from '@/lib/queries/auth';
 import { formatUmrDate } from '@/lib/format/dates';
@@ -17,11 +19,11 @@ import {
 type NavItem = { label: string; icon: typeof Home };
 const navItems: NavItem[] = [
   { label: 'Home', icon: Home }, { label: 'My Progress', icon: Activity },
-  { label: 'My Sessions', icon: CalendarDays }, { label: 'Rewards', icon: WalletCards },
+  { label: 'My Sessions', icon: CalendarDays }, { label: 'My Batch', icon: Users }, { label: 'Rewards', icon: WalletCards },
   { label: 'Community', icon: Users }, { label: 'Profile', icon: Settings2 },
 ];
 const memberPaths: Record<string, string> = {
-  Home: '/room', 'My Progress': '/room/progress', 'My Sessions': '/room/sessions',
+  Home: '/room', 'My Progress': '/room/progress', 'My Sessions': '/room/sessions', 'My Batch': '/room/batch',
   Rewards: '/room/rewards', Community: '/room/community', Profile: '/room/profile',
 };
 
@@ -49,15 +51,15 @@ function ContentPage({ active, notify, navigate }: { active: string; notify: (me
     <MemberSessionList />
   </>;
 
+  if (active === 'My Batch') return <>
+    <PageIntro eyebrow="YOUR MUSIC ROOM SCHEDULE" title="My Batch" description="Here’s where your practice journey happens." />
+    <MyBatchPanel />
+  </>;
+
   if (active === 'Rewards') return <>
-    <PageIntro eyebrow="RECOGNISING CONSISTENCY" title="Rewards" description="The UMR brochure sets out monthly cashback bands for Habit packages." />
-    <section className="card section-card cashback-hold"><div className="card-top"><div><div className="section-kicker">YOUR CASHBACK</div><h2>Monthly eligibility</h2></div><WalletCards size={21} className="section-icon" /></div><p className="body-copy">Your personal attendance and cashback summary will appear after your valid sessions are verified for the month.</p><EmptyNotice>No personal cashback calculation is available yet.</EmptyNotice></section>
-    <section className="card section-card cashback-table-card"><div className="section-kicker">UMR BROCHURE</div><h2>Package attendance bands</h2><p className="body-copy">Refund rates are applied to the package’s monthly fee.</p><div className="cashback-package-grid">
-      <article className="cashback-package"><div className="cashback-package-head"><strong>Habit 8-Day</strong><span>₹799 / month</span></div><div className="cashback-band"><span>0–4 sessions</span><strong>No refund</strong></div><div className="cashback-band"><span>5–6 sessions</span><strong>50% refund</strong></div><div className="cashback-band"><span>7–8 sessions</span><strong>90% refund</strong></div></article>
-      <article className="cashback-package"><div className="cashback-package-head"><strong>Habit 12-Day</strong><span>₹999 / month</span></div><div className="cashback-band"><span>0–6 sessions</span><strong>No refund</strong></div><div className="cashback-band"><span>7–10 sessions</span><strong>50% refund</strong></div><div className="cashback-band"><span>11–12 sessions</span><strong>90% refund</strong></div></article>
-      <article className="cashback-package"><div className="cashback-package-head"><strong>Habit 24-Day</strong><span>₹1,899 / month</span></div><div className="cashback-band"><span>0–12 sessions</span><strong>No refund</strong></div><div className="cashback-band review-band"><span>13 sessions</span><strong>Manual review</strong></div><div className="cashback-band"><span>14–20 sessions</span><strong>50% refund</strong></div><div className="cashback-band"><span>21–24 sessions</span><strong>90% refund</strong></div></article>
-    </div><p className="cashback-validity">A valid session requires facilitator-recorded attendance and at least 40 minutes with video on, using the stricter end of the brochure’s stated 35–40-minute range.</p></section>
-    <section className="card section-card"><div className="section-kicker">REFERRALS</div><h2>Referral details</h2><p className="body-copy">The brochure describes a week free for a referral. Eligibility and reward status are confirmed by the Udukku team.</p><EmptyNotice>No referral details are available yet.</EmptyNotice></section>
+    <PageIntro eyebrow="YOUR CASHBACK RECORD" title="Rewards" description="See your own provisional calculation, review status and confirmed payouts." />
+    <MemberCashbackPanel />
+    <section className="card section-card"><div className="section-kicker">REFERRALS</div><h2>Referral details</h2><p className="body-copy">Eligibility and reward status are confirmed by the Udukku team.</p><EmptyNotice>No referral details are available yet.</EmptyNotice></section>
   </>;
 
   if (active === 'Community') return <>
