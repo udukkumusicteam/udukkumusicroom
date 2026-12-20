@@ -1,17 +1,22 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { requestPasswordReset } from '@/lib/queries/auth';
 
 export default function ResetPasswordPage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const error = new URLSearchParams(window.location.search).get('error');
+    if (error === 'link_expired') setMessage('That reset link is invalid or expired. Enter your email below to request a fresh one.');
+    if (error === 'configuration') setMessage('Secure sign-in is not configured. Please contact the Udukku team.');
+  }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     const email = String(new FormData(event.currentTarget).get('email') ?? '');
-    const result = await requestPasswordReset(email, `${window.location.origin}/login/update-password`);
+    const result = await requestPasswordReset(email, `${window.location.origin}/auth/confirm?next=%2Flogin%2Fupdate-password`);
     setMessage(result.message);
     setBusy(false);
   }

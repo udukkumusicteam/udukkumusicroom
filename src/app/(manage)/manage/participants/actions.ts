@@ -195,7 +195,7 @@ export async function resendMemberInvitation(email: string): Promise<Result<{ em
   const { error } = await actor.client.auth.resend({
     type: 'signup',
     email: normalizedEmail,
-    options: { emailRedirectTo: `${baseUrl.replace(/\/$/, '')}/login/update-password` },
+    options: { emailRedirectTo: `${baseUrl.replace(/\/$/, '')}/auth/confirm?next=%2Flogin%2Fupdate-password` },
   });
   if (error) return { ok: false, message: 'A new setup email could not be sent. Supabase only resends signup links for accounts still awaiting confirmation; for an already-confirmed account, ask the member to use password reset.' };
   return { ok: true, data: { email: normalizedEmail } };
@@ -219,7 +219,7 @@ export async function inviteMember(email: string, fullName: string): Promise<Res
     const admin = createSupabaseAdminClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
     const { error } = await admin.auth.admin.inviteUserByEmail(normalizedEmail, {
       data: { full_name: normalizedName },
-      redirectTo: `${baseUrl.replace(/\/$/, '')}/login/update-password`,
+      redirectTo: `${baseUrl.replace(/\/$/, '')}/auth/confirm?next=%2Flogin%2Fupdate-password`,
     });
     if (error) return { ok: false, message: 'The invitation could not be sent. Check that the address is not already registered and that Supabase email delivery is configured.' };
     revalidatePath('/manage/participants');
