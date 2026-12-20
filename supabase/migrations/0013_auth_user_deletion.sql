@@ -5,8 +5,6 @@
 do $$
 declare
   r record;
-  v_column text;
-  v_constraint text;
 begin
   for r in
     select c.conname, c.conrelid::regclass as relation_name, c.conrelid,
@@ -24,12 +22,9 @@ begin
       execute format('alter table %s drop constraint %I',r.relation_name,r.conname);
       execute 'alter table public.user_roles add constraint user_roles_user_id_fkey foreign key (user_id) references auth.users(id) on delete cascade';
     elsif r.confdeltype in ('r','a') then
-      -- Audit actor columns may have been declared NOT NULL. A deleted account must not
-      -- prevent retaining or removing the account; NULL means the actor account was deleted.
-      execute format('alter table %s alter column %I drop not null',r.relation_name,r.column_name);
+      -- Keep the UUID as a historical actor snapshot. Converting these references to
+      -- SET NULL can violate audit checks that require an approver when a row is approved.
       execute format('alter table %s drop constraint %I',r.relation_name,r.conname);
-      v_constraint:=r.conname;
-      execute format('alter table %s add constraint %I foreign key (%I) references auth.users(id) on delete set null',r.relation_name,v_constraint,r.column_name);
     end if;
   end loop;
 end $$;
