@@ -7,23 +7,24 @@ import { MemberSessionDetail } from '@/components/member/MemberSessionDetail';
 import { MemberSessionList } from '@/components/member/MemberSessionList';
 import { MemberCashbackPanel } from '@/components/member/MemberCashbackPanel';
 import { MyBatchPanel } from '@/components/member/MyBatchPanel';
+import { MemberPaymentsPanel } from '@/components/member/MemberPaymentsPanel';
 import { NextSessionHero } from '@/components/member/NextSessionHero';
 import { signOutFromPortal } from '@/lib/queries/auth';
 import { formatUmrDate } from '@/lib/format/dates';
 import {
   Activity, ArrowRight, Bell, CalendarDays, ChevronDown, CircleHelp,
   Headphones, Home, LogOut, Menu, Music2, Settings2, Sparkles,
-  Users, WalletCards, X,
+  Users, WalletCards, CreditCard, X,
 } from 'lucide-react';
 
 type NavItem = { label: string; icon: typeof Home };
 const navItems: NavItem[] = [
   { label: 'Home', icon: Home }, { label: 'My Progress', icon: Activity },
-  { label: 'My Sessions', icon: CalendarDays }, { label: 'My Batch', icon: Users }, { label: 'Rewards', icon: WalletCards },
+  { label: 'My Sessions', icon: CalendarDays }, { label: 'My Batch', icon: Users }, { label: 'Payments', icon: CreditCard }, { label: 'Rewards', icon: WalletCards },
   { label: 'Community', icon: Users }, { label: 'Profile', icon: Settings2 },
 ];
 const memberPaths: Record<string, string> = {
-  Home: '/room', 'My Progress': '/room/progress', 'My Sessions': '/room/sessions', 'My Batch': '/room/batch',
+  Home: '/room', 'My Progress': '/room/progress', 'My Sessions': '/room/sessions', 'My Batch': '/room/batch', Payments: '/room/payments',
   Rewards: '/room/rewards', Community: '/room/community', Profile: '/room/profile',
 };
 
@@ -54,6 +55,11 @@ function ContentPage({ active, notify, navigate }: { active: string; notify: (me
   if (active === 'My Batch') return <>
     <PageIntro eyebrow="YOUR MUSIC ROOM SCHEDULE" title="My Batch" description="Here’s where your practice journey happens." />
     <MyBatchPanel />
+  </>;
+
+  if (active === 'Payments') return <>
+    <PageIntro eyebrow="MEMBERSHIP & PAYMENTS" title="Payments" description="Your membership invoices, confirmed payments and receipts." />
+    <MemberPaymentsPanel />
   </>;
 
   if (active === 'Rewards') return <>
