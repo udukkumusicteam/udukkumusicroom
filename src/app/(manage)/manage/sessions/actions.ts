@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Supabase relation selections have generated-untyped relation payloads. */
 
 import 'server-only';
+import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 
@@ -16,7 +17,17 @@ async function team(adminOnly = false) {
   if (error || !(adminOnly ? roleSet.has('admin') : ['admin', 'facilitator', 'community_growth'].some(role => roleSet.has(role)))) return { error: 'You do not have permission to manage sessions.' } as const;
   return { client, userId: user.id, roleSet } as const;
 }
-export type SessionRow = { session_id: string; batch_id: string; title: string; starts_at: string; ends_at: string; status: string; facilitator_user_id: string | null; cancellation_or_change_reason: string | null; batch: string; facilitator: string; expected: number; pending: number; meeting_url: string | null };
+async function writeSessionMeetingLink(sessionId:string,joinUrl:string,providerMeetingId:string|null):Promise<string|null>{
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!url||!key)return 'Meeting links need the server-only Supabase service key configured.';
+  const admin=createAdminClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  if(!joinUrl){const{error}=await admin.from('session_meetings').delete().eq('session_id',sessionId);return error?'Existing meeting link could not be removed.':null;}
+  const{data:current}=await admin.from('session_meetings').select('provider,provider_meeting_id').eq('session_id',sessionId).maybeSingle();
+  const{error}=await admin.from('session_meetings').upsert({session_id:sessionId,provider:current?.provider??'manual',provider_meeting_id:providerMeetingId??current?.provider_meeting_id??null,join_url:joinUrl},{onConflict:'session_id'});
+  return error?'Meeting link could not be saved.':null;
+}
+
+export type SessionRow = { session_id: string; batch_id: string; title: string; starts_at: string; ends_at: string; status: string; facilitator_user_id: string | null; cancellation_or_change_reason: string | null; batch: string; facilitator: string; expected: number; pending: number; meeting_url: string | null; canEditMeetingLink: boolean };
 export type SessionsData = {sessions: SessionRow[]; batches: Array<{batch_id:string;name:string;recurring_days:number[];starts_at_local:string|null;ends_at_local:string|null;timezone:string;facilitator_user_id:string|null}>; facilitators:Array<{user_id:string;name:string}>; canEdit:boolean};
 export type SessionNote = {note_id:string;note:string;note_type:string;created_at:string;author_id:string|null};
 export async function getSessionNotes(sessionId:string):Promise<Result<SessionNote[]>>{
@@ -43,20 +54,34 @@ export async function getSessions(): Promise<Result<SessionsData>> {
     t.client.from('attendance').select('session_id,verification_status').in('session_id',ids),
     t.client.from('session_meetings').select('session_id,join_url').in('session_id',ids),
   ]:[Promise.resolve({data:[],error:null}),Promise.resolve({data:[],error:null}),Promise.resolve({data:[],error:null})]);
-  const result=(ss.data??[]).map((r:any)=>{const b=Array.isArray(r.batches)?r.batches[0]:r.batches;const f=(fs.data??[]).find((person:any)=>person.user_id===r.facilitator_user_id);return {session_id:r.session_id,batch_id:r.batch_id,title:r.title,starts_at:r.starts_at,ends_at:r.ends_at,status:r.status,facilitator_user_id:r.facilitator_user_id,cancellation_or_change_reason:r.cancellation_or_change_reason,batch:b?.name??'Batch',facilitator:f?.full_name??'Unassigned',expected:(roster.data??[]).filter((x:any)=>x.session_id===r.session_id&&x.roster_status==='expected').length,pending:(attendance.data??[]).filter((x:any)=>x.session_id===r.session_id&&x.verification_status!=='verified').length,meeting_url:(meetings.data??[]).find((x:any)=>x.session_id===r.session_id)?.join_url??null};});
+  const result=(ss.data??[]).map((r:any)=>{const b=Array.isArray(r.batches)?r.batches[0]:r.batches;const f=(fs.data??[]).find((person:any)=>person.user_id===r.facilitator_user_id);return {session_id:r.session_id,batch_id:r.batch_id,title:r.title,starts_at:r.starts_at,ends_at:r.ends_at,status:r.status,facilitator_user_id:r.facilitator_user_id,cancellation_or_change_reason:r.cancellation_or_change_reason,batch:b?.name??'Batch',facilitator:f?.full_name??'Unassigned',expected:(roster.data??[]).filter((x:any)=>x.session_id===r.session_id&&x.roster_status==='expected').length,pending:(attendance.data??[]).filter((x:any)=>x.session_id===r.session_id&&x.verification_status!=='verified').length,meeting_url:(meetings.data??[]).find((x:any)=>x.session_id===r.session_id)?.join_url??null,canEditMeetingLink:t.roleSet.has('admin')||(t.roleSet.has('facilitator')&&r.facilitator_user_id===t.userId)};});
   return {ok:true,data:{sessions:result,batches:(bs.data??[]).map((x:any)=>({...x,recurring_days:x.recurring_days??[]})),facilitators:(fs.data??[]).map((x:any)=>({user_id:x.user_id,name:x.full_name??'Team member'})),canEdit:t.roleSet.has('admin')}};
 }
 export async function createSession(input:{title:string;batch_id:string;starts_at:string;ends_at:string;facilitator_user_id:string;meeting_url?:string;provider_meeting_id?:string;session_type?:string}):Promise<Result<{id:string}>> {
   const t=await team(true);if('error'in t)return{ok:false,message:t.error??'You do not have permission to manage sessions.'};
-  if(!input.title.trim()||!input.batch_id||!Number.isFinite(Date.parse(input.starts_at))||!Number.isFinite(Date.parse(input.ends_at))||Date.parse(input.ends_at)<=Date.parse(input.starts_at))return{ok:false,message:'Enter a title, batch, and valid start/end times.'};
+  if(!input.title.trim()||!input.batch_id||!Number.isFinite(Date.parse(input.starts_at))||!Number.isFinite(Date.parse(input.ends_at))||Date.parse(input.ends_at)<=Date.parse(input.starts_at))return{ok:false,message:'Enter a title, batch, and valid start/end times.'};if(input.meeting_url?.trim()){try{if(new URL(input.meeting_url).protocol!=='https:')return{ok:false,message:'Meeting links must use HTTPS.'};}catch{return{ok:false,message:'Enter a valid HTTPS meeting link.'}}}
   const overlap=await t.client.from('sessions').select('session_id,title,starts_at,ends_at').eq('facilitator_user_id',input.facilitator_user_id).not('status','in','(cancelled,rescheduled)').lt('starts_at',input.ends_at).gt('ends_at',input.starts_at);
   if(overlap.data?.length)return{ok:false,message:`Facilitator conflict: ${overlap.data[0].title} overlaps this time.`};
   const {data,error}=await t.client.from('sessions').insert({title:input.title.trim(),batch_id:input.batch_id,starts_at:input.starts_at,ends_at:input.ends_at,facilitator_user_id:input.facilitator_user_id||null,status:'upcoming',session_type:input.session_type??'regular_practice'}).select('session_id').single();
   if(error||!data)return{ok:false,message:'Session could not be created. Verify required migrations and batch access.'};
-  if(input.meeting_url?.trim()){const {error:meetingError}=await t.client.from('session_meetings').insert({session_id:data.session_id,provider:'zoom',provider_meeting_id:input.provider_meeting_id?.trim()||null,join_url:input.meeting_url.trim()});if(meetingError)return{ok:false,message:'Session was created, but its meeting link could not be saved.'};}
+  if(input.meeting_url?.trim()){const linkError=await writeSessionMeetingLink(data.session_id,input.meeting_url.trim(),input.provider_meeting_id?.trim()||null);if(linkError)return{ok:false,message:`Session was created, but ${linkError.toLowerCase()}`};}
   await t.client.rpc('sync_session_participant_roster',{_session_id:data.session_id});
   await t.client.rpc('notify_session_participants',{_session_id:data.session_id,_event_type:'scheduled',_title:'New practice session scheduled',_body:`${input.title.trim()} is scheduled for ${new Date(input.starts_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}.`});
   revalidatePath('/manage/sessions');revalidatePath('/manage/attendance');return{ok:true,data:{id:data.session_id}};
+}
+export async function saveSessionMeetingLink(sessionId:string,joinUrl:string):Promise<Result<{saved:true}>>{
+ const t=await team();if('error'in t)return{ok:false,message:t.error??'Sign in to update a session link.'};
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId))return{ok:false,message:'Session not found.'};
+ const admin=t.roleSet.has('admin'),facilitator=t.roleSet.has('facilitator');
+ const{data:session,error:sessionError}=await t.client.from('sessions').select('session_id,facilitator_user_id').eq('session_id',sessionId).maybeSingle();
+ if(sessionError||!session)return{ok:false,message:'Session not found or not available to your team account.'};
+ if(!admin&&!(facilitator&&session.facilitator_user_id===t.userId))return{ok:false,message:'Only an administrator or the assigned facilitator can update this meeting link.'};
+ const cleanUrl=joinUrl.trim();
+ if(cleanUrl){try{const parsed=new URL(cleanUrl);if(parsed.protocol!=='https:'||cleanUrl.length>2048)return{ok:false,message:'Enter a valid HTTPS meeting URL up to 2,048 characters.'};}catch{return{ok:false,message:'Enter a valid HTTPS meeting URL.'};}}
+ const linkError=await writeSessionMeetingLink(sessionId,cleanUrl,null);
+ if(linkError)return{ok:false,message:linkError};
+ revalidatePath('/manage/sessions');revalidatePath('/room/sessions');revalidatePath('/room/batch');
+ return{ok:true,data:{saved:true}};
 }
 export async function generateSessions(input:{batch_id:string;start_date:string;end_date:string;days:number[];start_time:string;end_time:string;facilitator_user_id:string}):Promise<Result<{created:number;skipped:number}>>{
  const t=await team(true);if('error'in t)return{ok:false,message:t.error??'You do not have permission to manage sessions.'};
