@@ -367,6 +367,53 @@ export async function deleteParticipantLoginAccount(participantId: string): Prom
   }
 }
 
+export async function deleteParticipantCompletely(participantId: string, confirmationCode: string): Promise<Result<{ deleted: true }>> {
+  const team = await getTeam(['admin']);
+  if (!team.ok) return team;
+  if (!isUuid(participantId) || !confirmationCode.trim()) return { ok:false,message:'Participant and exact confirmation code are required.' };
+  const { data: participant, error } = await team.data.client.from('participants').select('participant_id,participant_code,auth_user_id').eq('participant_id',participantId).maybeSingle();
+  if (error || !participant) return { ok:false,message:'Participant record could not be loaded.' };
+  if (confirmationCode.trim() !== participant.participant_code) return { ok:false,message:'Confirmation code does not match this participant.' };
+
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return { ok:false,message:'Complete deletion requires the server-only Supabase service key.' };
+  const admin=createAdminClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+
+  if (participant.auth_user_id) {
+    if (participant.auth_user_id===team.data.userId) return {ok:false,message:'You cannot delete your own team account.'};
+    const { data: targetRoles, error: roleError } = await team.data.client.from('user_roles').select('role').eq('user_id',participant.auth_user_id);
+    if (roleError) return {ok:false,message:'The linked account roles could not be verified.'};
+    const roles=new Set((targetRoles??[]).map(row=>String(row.role)));
+    if (!roles.has('member') || ['admin','finance','facilitator'].some(role=>roles.has(role))) return {ok:false,message:'This destructive action is limited to member-only login accounts.'};
+
+    // Payment proof objects are private and stored under the member's Auth UUID.
+    // Remove files first; fail closed if storage cannot confirm the listing.
+    const paths:string[]=[];
+    const walk=async(folder:string):Promise<string|null>=>{
+      const {data,error:listError}=await admin.storage.from('payment-proofs').list(folder,{limit:1000});
+      if(listError)return listError.message;
+      for(const entry of data??[]){const path=folder?`${folder}/${entry.name}`:entry.name;if(entry.id)paths.push(path);else{const nestedError=await walk(path);if(nestedError)return nestedError}}
+      return null;
+    };
+    const storageError=await walk(participant.auth_user_id);
+    if(storageError)return {ok:false,message:`Could not verify the participant's private payment-proof files: ${storageError}`};
+    for(let i=0;i<paths.length;i+=100){const {error:removeError}=await admin.storage.from('payment-proofs').remove(paths.slice(i,i+100));if(removeError)return {ok:false,message:`Could not remove private payment-proof files: ${removeError.message}`}}
+
+    const {error:authError}=await admin.auth.admin.deleteUser(participant.auth_user_id);
+    if(authError)return {ok:false,message:`Login account could not be removed; participant database records were left untouched. ${authError.message}`};
+  }
+
+  const {error:purgeError}=await team.data.client.rpc('delete_participant_completely',{_participant_id:participantId,_confirmation_code:confirmationCode.trim()});
+  if(purgeError)return {ok:false,message:`The login (if linked) may already be removed, but participant database records remain because the purge failed: ${purgeError.message}. Retry this action to finish.`};
+  revalidatePath('/manage/participants');
+  revalidatePath('/manage/batches');
+  revalidatePath('/manage/sessions');
+  revalidatePath('/manage/payments');
+  revalidatePath('/room');
+  return {ok:true,data:{deleted:true}};
+}
+
 export async function inviteExistingParticipant(participantId: string): Promise<Result<{ email: string }>> {
   const team = await getTeam(['admin']);
   if (!team.ok) return team;
