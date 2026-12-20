@@ -53,6 +53,7 @@ export function ParticipantsConsole() {
   const [assignmentBatches, setAssignmentBatches] = useState<BatchesDashboard['batches']>([]);
   const [batchAssignment, setBatchAssignment] = useState({ batch_id:'', starts_on:new Date().toISOString().slice(0,10), reason:'' });
   const [activationPaymentChoice, setActivationPaymentChoice] = useState('');
+  const [leadInvitation, setLeadInvitation] = useState(false);
   const [eraseConfirmation, setEraseConfirmation] = useState('');
   const [sortMode, setSortMode] = useState<'newest'|'oldest'|'renewal'|'attendance'>('newest');
   const [canAdminister, setCanAdminister] = useState(false);
@@ -113,13 +114,13 @@ export function ParticipantsConsole() {
     const confirmDuplicate = duplicateConfirmation.current;
     duplicateConfirmation.current = false;
     try {
-      const result = await createParticipantLead(values, confirmDuplicate);
+      const result = await createParticipantLead(values, confirmDuplicate, leadInvitation);
       if (!result.ok) {
         setNotice(result.message);
         if ('possibleDuplicates' in result) setPossibleDuplicates(result.possibleDuplicates as ParticipantListItem[]);
         return;
       }
-      setNotice(`Lead created: ${result.data.participant.participant_code}`); setView(null); setValues(baseForm); setPossibleDuplicates([]); await load('');
+      setNotice(`Lead created: ${result.data.participant.participant_code}${result.data.invitationMessage?` · ${result.data.invitationMessage}`:''}`); setView(null); setValues(baseForm); setLeadInvitation(false); setPossibleDuplicates([]); await load('');
     } catch { setNotice('The participant record could not be created.'); }
     finally { setBusy(false); }
   }
@@ -353,7 +354,7 @@ export function ParticipantsConsole() {
       <span className="members-count">{filtered.length} participants</span>
       <select className="participant-filter" value={sortMode} onChange={event => setSortMode(event.target.value as typeof sortMode)} aria-label="Sort participants"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="renewal">Upcoming renewals</option><option value="attendance">Attendance this month</option></select>
       <button type="button" className="manage-outline" onClick={() => setShowColumns(value => !value)}><Columns3 size={15}/> Columns</button>
-      {canManageBasics&&<button type="button" className="manage-primary" onClick={() => { setValues(baseForm); setView('lead'); setNotice(''); }}><Plus size={16}/> Add participant</button>}
+      {canManageBasics&&<button type="button" className="manage-primary" onClick={() => { setValues(baseForm); setLeadInvitation(false); setView('lead'); setNotice(''); }}><Plus size={16}/> Add participant</button>}
     </div>
     <details className="participant-extra-filters"><summary>More filters</summary><div className="participant-filter-grid">
       <label>Package<select className="participant-filter" value={packageFilter} onChange={event=>setPackageFilter(event.target.value)}><option value="all">All packages</option>{packageOptions.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
@@ -378,14 +379,14 @@ export function ParticipantsConsole() {
         {show('joined')&&<td>{new Intl.DateTimeFormat('en-IN',{dateStyle:'medium'}).format(new Date(person.registration_date))}</td>}
         <td><div className="participant-row-actions"><button title="View profile" aria-label={`View ${person.full_name}`} onClick={()=>openProfile(person)}><ExternalLink size={15}/></button>{canManageBasics&&<button title="Edit details" aria-label={`Edit ${person.full_name}`} onClick={()=>openProfile(person,'edit')}><Pencil size={15}/></button>}</div></td>
       </tr>)}</tbody></table></div>
-      : <div className="members-state"><div className="members-empty-icon"><Plus size={20}/></div><h2>{search || registrationFilter!=='all' ? 'No matching participants' : 'No participants yet'}</h2><p>{search || registrationFilter!=='all' ? 'Change the search or filters to see other records.' : 'Create a Lead record first. An authentication account is only linked later during onboarding.'}</p>{!search&&canManageBasics&&<button className="manage-primary" onClick={()=>{setValues(baseForm);setView('lead');}}><Plus size={15}/> Add participant</button>}</div>}
+      : <div className="members-state"><div className="members-empty-icon"><Plus size={20}/></div><h2>{search || registrationFilter!=='all' ? 'No matching participants' : 'No participants yet'}</h2><p>{search || registrationFilter!=='all' ? 'Change the search or filters to see other records.' : 'Create a Lead record first. An authentication account is only linked later during onboarding.'}</p>{!search&&canManageBasics&&<button className="manage-primary" onClick={()=>{setValues(baseForm);setLeadInvitation(false);setView('lead');}}><Plus size={15}/> Add participant</button>}</div>}
     {notice && !view && <p className="members-notice" role="status">{notice}<button aria-label="Dismiss" onClick={()=>setNotice('')}><X size={14}/></button></p>}
 
     {view && <div className="dialog-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)close();}}><section className="manage-dialog participant-dialog" role="dialog" aria-modal="true" aria-labelledby="participant-dialog-title">
       <div className="dialog-head"><div><span className="section-kicker">PARTICIPANT MANAGEMENT</span><h2 id="participant-dialog-title">{view==='lead'?'Add participant lead':view==='enrol'?'Set up membership':view==='edit'?'Edit participant':view==='private'?'Protected personal details':view==='pause'?'Pause membership':view==='cancel'?'Cancel membership':'Participant profile'}</h2></div><button className="dialog-close" onClick={close} aria-label="Close"><X size={19}/></button></div>
       {view==='lead' && <><p>Create a canonical participant record now. Account invitation can happen later; fields not required by policy remain optional.</p><form className="manage-form participant-form" onSubmit={event=>void submitLead(event)}>
         <label>Full name<input required maxLength={120} value={values.full_name} onChange={event=>update('full_name',event.target.value)}/></label>
-        <label>Email address<input type="email" maxLength={254} value={values.email??''} onChange={event=>update('email',event.target.value)}/></label>
+        <label>Email address<input type="email" maxLength={254} value={values.email??''} onChange={event=>update('email',event.target.value)}/></label><label className="lead-invite-option"><input type="checkbox" checked={leadInvitation} onChange={event=>setLeadInvitation(event.target.checked)}/> Send account invitation by email after creating this lead</label>
         <label>Phone<input type="tel" maxLength={60} value={values.phone??''} onChange={event=>update('phone',event.target.value)}/></label>
         <label>WhatsApp number<input type="tel" maxLength={60} value={values.whatsapp_number??''} onChange={event=>update('whatsapp_number',event.target.value)}/></label>
         <label>City<input maxLength={120} value={values.city??''} onChange={event=>update('city',event.target.value)}/></label>
@@ -398,7 +399,7 @@ export function ParticipantsConsole() {
         <label>Registration source<input maxLength={120} value={values.registration_source??''} onChange={event=>update('registration_source',event.target.value)}/></label>
         {possibleDuplicates.length>0&&<div className="dialog-info"><strong>Possible duplicate match</strong><ul>{possibleDuplicates.map(match=><li key={match.participant_id}>{match.full_name} · {match.participant_code} · {match.email||match.phone||'contact match'}</li>)}</ul><p>A shared phone number alone does not mean these records are the same person.</p></div>}
         {notice&&<p className="login-message" role="alert">{notice}</p>}
-        <div className="dialog-actions"><button type="button" className="manage-outline" onClick={close} disabled={busy}>Cancel</button>{possibleDuplicates.length>0&&<button type="button" className="manage-outline" disabled={busy} onClick={event=>{duplicateConfirmation.current=true;event.currentTarget.form?.requestSubmit();}}>Create separate record anyway</button>}<button className="manage-primary" type="submit" disabled={busy}>{busy?'Saving…':'Create Lead'}</button></div>
+        <div className="dialog-actions"><button type="button" className="manage-outline" onClick={close} disabled={busy}>Cancel</button>{possibleDuplicates.length>0&&<button type="button" className="manage-outline" disabled={busy} onClick={event=>{duplicateConfirmation.current=true;event.currentTarget.form?.requestSubmit();}}>Create separate record anyway</button>}<button className="manage-primary" type="submit" disabled={busy}>{busy?'Saving…':leadInvitation?'Create lead and send invitation':'Create Lead'}</button></div>
       </form></>}
       {(view==='profile'||view==='edit')&&selected&&<>
         {view==='profile'&&notice&&<p className="login-message" role="status" aria-live="polite">{notice}</p>}

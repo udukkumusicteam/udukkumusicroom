@@ -85,3 +85,4 @@
 .sessions-form.batch-form>.form-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding-top:4px}
 .sessions-form.batch-form>.form-actions button{min-height:40px}
 @media(max-width:640px){.sessions-overlay{align-items:flex-start;padding:10px}.sessions-form.batch-form{width:100%;max-height:calc(100dvh - 20px);gap:11px;padding:16px}.sessions-form.batch-form>.batches-time-fields{grid-template-columns:minmax(0,1fr)}.sessions-form.batch-form>.batch-package-field{grid-template-columns:repeat(2,minmax(0,1fr))}.sessions-form.batch-form>.batches-days{gap:10px 12px}}
+.lead-invite-option{grid-column:1/-1;display:flex!important;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid #eee3d2;border-radius:9px;background:#fffaf0;color:#53616a;font-size:12px!important;font-weight:600!important;line-height:1.4}.lead-invite-option input{width:17px;height:17px;min-height:0;flex:none;accent-color:var(--brown)}
