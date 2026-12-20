@@ -1,0 +1,86 @@
+'use server';
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase relation selections have generated-untyped relation payloads. */
+
+import 'server-only';
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+
+type Result<T> = { ok: true; data: T } | { ok: false; message: string };
+async function team(adminOnly = false) {
+  const client = await createClient();
+  if (!client) return { error: 'Secure sign-in is not configured.' } as const;
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) return { error: 'Sign in again to manage sessions.' } as const;
+  const { data: roles, error } = await client.from('user_roles').select('role').eq('user_id', user.id);
+  const roleSet = new Set((roles ?? []).map(row => String(row.role)));
+  if (error || !(adminOnly ? roleSet.has('admin') : ['admin', 'facilitator', 'community_growth'].some(role => roleSet.has(role)))) return { error: 'You do not have permission to manage sessions.' } as const;
+  return { client, userId: user.id, roleSet } as const;
+}
+export type SessionRow = { session_id: string; batch_id: string; title: string; starts_at: string; ends_at: string; status: string; facilitator_user_id: string | null; cancellation_or_change_reason: string | null; batch: string; facilitator: string; expected: number; pending: number; meeting_url: string | null };
+export type SessionsData = {sessions: SessionRow[]; batches: Array<{batch_id:string;name:string;recurring_days:number[];starts_at_local:string|null;ends_at_local:string|null;timezone:string;facilitator_user_id:string|null}>; facilitators:Array<{user_id:string;name:string}>; canEdit:boolean};
+export type SessionNote = {note_id:string;note:string;note_type:string;created_at:string;author_id:string|null};
+export async function getSessionNotes(sessionId:string):Promise<Result<SessionNote[]>>{
+ const t=await team();if('error'in t)return{ok:false,message:t.error??'Access denied.'};
+ const {data,error}=await t.client.from('session_notes').select('note_id,note,note_type,created_at,author_id').eq('session_id',sessionId).order('created_at',{ascending:false});
+ if(error)return{ok:false,message:'Session notes are unavailable. Apply migration 0009 first.'};return{ok:true,data:data??[]};
+}
+export async function addSessionNote(input:{session_id:string;note:string;note_type:'internal'|'follow_up'|'technical'}):Promise<Result<{saved:true}>>{
+ const t=await team();if('error'in t)return{ok:false,message:t.error??'Access denied.'};if(!input.note.trim())return{ok:false,message:'Enter a note.'};
+ const {error}=await t.client.from('session_notes').insert({session_id:input.session_id,note:input.note.trim(),note_type:input.note_type,author_id:t.userId});if(error)return{ok:false,message:'Note could not be saved.'};revalidatePath('/manage/sessions');return{ok:true,data:{saved:true}};
+}
+
+export async function getSessions(): Promise<Result<SessionsData>> {
+  const t=await team(); if ('error' in t) return {ok:false,message:t.error??'You do not have permission to manage sessions.'};
+  const [ss, bs, fs] = await Promise.all([
+    t.client.from('sessions').select('session_id,batch_id,title,starts_at,ends_at,status,facilitator_user_id,cancellation_or_change_reason,batches(name)').order('starts_at',{ascending:true}).limit(500),
+    t.client.from('batches').select('batch_id,name,recurring_days,starts_at_local,ends_at_local,timezone,facilitator_user_id').eq('active',true).order('name'),
+    t.client.from('profiles').select('user_id,full_name').order('full_name'),
+  ]);
+  if(ss.error) return {ok:false,message:'Sessions could not be loaded. Check access policies and migrations.'};
+  const ids=(ss.data??[]).map(r=>r.session_id);
+  const [roster, attendance, meetings] = await Promise.all(ids.length?[
+    t.client.from('session_participants').select('session_id,roster_status').in('session_id',ids),
+    t.client.from('attendance').select('session_id,verification_status').in('session_id',ids),
+    t.client.from('session_meetings').select('session_id,join_url').in('session_id',ids),
+  ]:[Promise.resolve({data:[],error:null}),Promise.resolve({data:[],error:null}),Promise.resolve({data:[],error:null})]);
+  const result=(ss.data??[]).map((r:any)=>{const b=Array.isArray(r.batches)?r.batches[0]:r.batches;const f=(fs.data??[]).find((person:any)=>person.user_id===r.facilitator_user_id);return {session_id:r.session_id,batch_id:r.batch_id,title:r.title,starts_at:r.starts_at,ends_at:r.ends_at,status:r.status,facilitator_user_id:r.facilitator_user_id,cancellation_or_change_reason:r.cancellation_or_change_reason,batch:b?.name??'Batch',facilitator:f?.full_name??'Unassigned',expected:(roster.data??[]).filter((x:any)=>x.session_id===r.session_id&&x.roster_status==='expected').length,pending:(attendance.data??[]).filter((x:any)=>x.session_id===r.session_id&&x.verification_status!=='verified').length,meeting_url:(meetings.data??[]).find((x:any)=>x.session_id===r.session_id)?.join_url??null};});
+  return {ok:true,data:{sessions:result,batches:(bs.data??[]).map((x:any)=>({...x,recurring_days:x.recurring_days??[]})),facilitators:(fs.data??[]).map((x:any)=>({user_id:x.user_id,name:x.full_name??'Team member'})),canEdit:t.roleSet.has('admin')}};
+}
+export async function createSession(input:{title:string;batch_id:string;starts_at:string;ends_at:string;facilitator_user_id:string;meeting_url?:string;provider_meeting_id?:string;session_type?:string}):Promise<Result<{id:string}>> {
+  const t=await team(true);if('error'in t)return{ok:false,message:t.error??'You do not have permission to manage sessions.'};
+  if(!input.title.trim()||!input.batch_id||!Number.isFinite(Date.parse(input.starts_at))||!Number.isFinite(Date.parse(input.ends_at))||Date.parse(input.ends_at)<=Date.parse(input.starts_at))return{ok:false,message:'Enter a title, batch, and valid start/end times.'};
+  const overlap=await t.client.from('sessions').select('session_id,title,starts_at,ends_at').eq('facilitator_user_id',input.facilitator_user_id).not('status','in','(cancelled,rescheduled)').lt('starts_at',input.ends_at).gt('ends_at',input.starts_at);
+  if(overlap.data?.length)return{ok:false,message:`Facilitator conflict: ${overlap.data[0].title} overlaps this time.`};
+  const {data,error}=await t.client.from('sessions').insert({title:input.title.trim(),batch_id:input.batch_id,starts_at:input.starts_at,ends_at:input.ends_at,facilitator_user_id:input.facilitator_user_id||null,status:'upcoming',session_type:input.session_type??'regular_practice'}).select('session_id').single();
+  if(error||!data)return{ok:false,message:'Session could not be created. Verify required migrations and batch access.'};
+  if(input.meeting_url?.trim()){const {error:meetingError}=await t.client.from('session_meetings').insert({session_id:data.session_id,provider:'zoom',provider_meeting_id:input.provider_meeting_id?.trim()||null,join_url:input.meeting_url.trim()});if(meetingError)return{ok:false,message:'Session was created, but its meeting link could not be saved.'};}
+  await t.client.rpc('sync_session_participant_roster',{_session_id:data.session_id});
+  await t.client.rpc('notify_session_participants',{_session_id:data.session_id,_event_type:'scheduled',_title:'New practice session scheduled',_body:`${input.title.trim()} is scheduled for ${new Date(input.starts_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}.`});
+  revalidatePath('/manage/sessions');revalidatePath('/manage/attendance');return{ok:true,data:{id:data.session_id}};
+}
+export async function generateSessions(input:{batch_id:string;start_date:string;end_date:string;days:number[];start_time:string;end_time:string;facilitator_user_id:string}):Promise<Result<{created:number;skipped:number}>>{
+ const t=await team(true);if('error'in t)return{ok:false,message:t.error??'You do not have permission to manage sessions.'};
+ const start=new Date(`${input.start_date}T00:00:00Z`),end=new Date(`${input.end_date}T00:00:00Z`);if(!Number.isFinite(+start)||!Number.isFinite(+end)||end<start||!input.days.length)return{ok:false,message:'Choose a valid date range and at least one recurrence day.'};
+ const {data:b}=await t.client.from('batches').select('name,timezone').eq('batch_id',input.batch_id).single();if(!b)return{ok:false,message:'Batch not found.'};
+ const {data:existing}=await t.client.from('sessions').select('starts_at').eq('batch_id',input.batch_id).gte('starts_at',`${input.start_date}T00:00:00Z`).lte('starts_at',`${input.end_date}T23:59:59Z`);
+ const seen=new Set((existing??[]).map(x=>new Date(x.starts_at).toISOString()));const rows:any[]=[];let skipped=0;
+ for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1)){if(!input.days.includes(d.getUTCDay()))continue;const date=d.toISOString().slice(0,10);const begins=new Date(`${date}T${input.start_time}:00${b.timezone==='Asia/Kolkata'?'+05:30':'Z'}`);const finishes=new Date(`${date}T${input.end_time}:00${b.timezone==='Asia/Kolkata'?'+05:30':'Z'}`);if(finishes<=begins)return{ok:false,message:'End time must be after start time.'};if(seen.has(begins.toISOString())){skipped++;continue;}rows.push({title:`${b.name} practice`,batch_id:input.batch_id,starts_at:begins.toISOString(),ends_at:finishes.toISOString(),facilitator_user_id:input.facilitator_user_id||null,status:'upcoming'});seen.add(begins.toISOString());}
+ if(rows.length&&input.facilitator_user_id){
+  const minStart=rows.reduce((m,r)=>r.starts_at<m?r.starts_at:m,rows[0].starts_at);
+  const maxEnd=rows.reduce((m,r)=>r.ends_at>m?r.ends_at:m,rows[0].ends_at);
+  const {data:overlaps}=await t.client.from('sessions').select('title,starts_at,ends_at').eq('facilitator_user_id',input.facilitator_user_id).not('status','in','(cancelled,rescheduled)').lt('starts_at',maxEnd).gt('ends_at',minStart);
+  const collision=(overlaps??[]).find(existing=>rows.some(r=>new Date(existing.starts_at)<new Date(r.ends_at)&&new Date(existing.ends_at)>new Date(r.starts_at)));
+  if(collision){const time=new Date(collision.starts_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});return{ok:false,message:`Facilitator conflict with ${collision.title} at ${time}. Resolve the conflict before generation.`};}
+ }
+ if(rows.length){const {data:created,error}=await t.client.from('sessions').insert(rows).select('session_id,title,starts_at');if(error)return{ok:false,message:'Could not generate sessions. Check conflicts and database policies.'};for(const row of created??[]){await t.client.rpc('sync_session_participant_roster',{_session_id:row.session_id});await t.client.rpc('notify_session_participants',{_session_id:row.session_id,_event_type:'scheduled',_title:'New practice session scheduled',_body:`${row.title} is scheduled for ${new Date(row.starts_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}.`});}}
+ revalidatePath('/manage/sessions');revalidatePath('/manage/attendance');return{ok:true,data:{created:rows.length,skipped}};
+}
+export async function changeSession(input:{session_id:string;action:'cancel'|'reschedule';reason:string;starts_at?:string;ends_at?:string}):Promise<Result<{id?:string}>>{
+ const t=await team(true);if('error'in t)return{ok:false,message:t.error??'You do not have permission to manage sessions.'};if(!input.reason.trim())return{ok:false,message:'A reason is required.'};
+ const {data:s}=await t.client.from('sessions').select('session_id,batch_id,title,starts_at,ends_at,facilitator_user_id,status').eq('session_id',input.session_id).single();if(!s)return{ok:false,message:'Session not found.'};
+ if(input.action==='cancel'){const {error}=await t.client.from('sessions').update({status:'cancelled',cancellation_or_change_reason:input.reason.trim()}).eq('session_id',s.session_id);if(error)return{ok:false,message:'Session could not be cancelled.'};await t.client.rpc('notify_session_participants',{_session_id:s.session_id,_event_type:'cancelled',_title:'Practice session cancelled',_body:`${s.title} has been cancelled. Reason: ${input.reason.trim()}`});revalidatePath('/manage/sessions');return{ok:true,data:{}};}
+ if(!input.starts_at||!input.ends_at||Date.parse(input.ends_at)<=Date.parse(input.starts_at))return{ok:false,message:'Choose a valid replacement schedule.'};
+ const {error:oldError}=await t.client.from('sessions').update({status:'rescheduled',cancellation_or_change_reason:input.reason.trim()}).eq('session_id',s.session_id);if(oldError)return{ok:false,message:'Original session was not changed.'};
+ const {data:newSession,error}=await t.client.from('sessions').insert({batch_id:s.batch_id,title:s.title,starts_at:input.starts_at,ends_at:input.ends_at,facilitator_user_id:s.facilitator_user_id,status:'upcoming',cancellation_or_change_reason:`Replacement for ${s.session_id}: ${input.reason.trim()}`}).select('session_id').single();if(error||!newSession)return{ok:false,message:'Original marked rescheduled; replacement session creation failed. Please contact an administrator.'};
+ await t.client.rpc('sync_session_participant_roster',{_session_id:newSession.session_id});await t.client.rpc('notify_session_participants',{_session_id:newSession.session_id,_event_type:'rescheduled',_title:'Practice session rescheduled',_body:`${s.title} has moved to ${new Date(input.starts_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}. Reason: ${input.reason.trim()}`});revalidatePath('/manage/sessions');return{ok:true,data:{id:newSession.session_id}};
+}

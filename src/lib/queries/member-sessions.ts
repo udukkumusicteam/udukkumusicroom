@@ -19,7 +19,7 @@ export type AttendanceInterval = {
   verified: boolean;
 };
 export type AttendanceSummary = {
-  status: 'pending' | 'valid' | 'invalid' | 'absent' | 'disputed';
+  status: 'pending' | 'valid' | 'invalid' | 'absent' | 'disputed' | 'present' | 'late' | 'left_early' | 'pending_verification' | 'excused';
   presence_seconds: number | null;
   verified_video_seconds: number | null;
   facilitator_note: string | null;
@@ -31,6 +31,19 @@ export type QueryResult<T> =
   | { status: 'signed_out' }
   | { status: 'error'; message: string };
 
+async function getMemberParticipantId(client: NonNullable<ReturnType<typeof createClient>>, userId: string): Promise<{id:string|null;error:boolean}> {
+  const {data,error}=await client.from('participants').select('participant_id').eq('auth_user_id',userId).maybeSingle();
+  return {id:data?.participant_id??null,error:Boolean(error)};
+}
+
+async function getMemberSessionRows(client: NonNullable<ReturnType<typeof createClient>>, participantId:string):Promise<{rows:MemberSession[];error:boolean}> {
+  const {data:roster,error:rosterError}=await client.from('session_participants').select('session_id').eq('participant_id',participantId).in('roster_status',['expected','completed']);
+  if(rosterError)return{rows:[],error:true};
+  const ids=[...new Set((roster??[]).map(row=>row.session_id))];if(!ids.length)return{rows:[],error:false};
+  const {data,error}=await client.from('sessions').select('session_id,batch_id,title,starts_at,ends_at,status,cancellation_or_change_reason').in('session_id',ids).order('starts_at',{ascending:false});
+  return{rows:(data??[]) as MemberSession[],error:Boolean(error)};
+}
+
 export async function getMemberSessions(): Promise<QueryResult<MemberSession[]>> {
   const client = createClient();
   if (!client) return { status: 'not_configured' };
@@ -38,16 +51,12 @@ export async function getMemberSessions(): Promise<QueryResult<MemberSession[]>>
   if (authError) return { status: 'error', message: 'We could not check your sign-in. Please try again.' };
   if (!auth.user) return { status: 'signed_out' };
 
-  const { data: memberships, error: membershipError } = await client.from('batch_members').select('batch_id').eq('user_id', auth.user.id);
-  if (membershipError) return { status: 'error', message: 'Your session schedule could not be loaded.' };
-  const batchIds = [...new Set((memberships ?? []).map(row => String(row.batch_id)))];
-  if (!batchIds.length) return { status: 'ready', data: [] };
-
-  const { data, error } = await client.from('sessions')
-    .select('session_id,batch_id,title,starts_at,ends_at,status,cancellation_or_change_reason')
-    .in('batch_id', batchIds).order('starts_at', { ascending: false });
-  if (error) return { status: 'error', message: 'Your session schedule could not be loaded.' };
-  return { status: 'ready', data: (data ?? []) as MemberSession[] };
+  const participant=await getMemberParticipantId(client,auth.user.id);
+  if(participant.error)return{status:'error',message:'Your session schedule could not be loaded.'};
+  if(!participant.id)return{status:'ready',data:[]};
+  const result=await getMemberSessionRows(client,participant.id);
+  if(result.error)return{status:'error',message:'Your session schedule could not be loaded.'};
+  return{status:'ready',data:result.rows};
 }
 
 export async function getMemberNextSession(): Promise<QueryResult<{ session: MemberSession; joinUrl: string | null } | null>> {
@@ -56,16 +65,13 @@ export async function getMemberNextSession(): Promise<QueryResult<{ session: Mem
   const { data: auth, error: authError } = await client.auth.getUser();
   if (authError) return { status: 'error', message: 'Your next session could not be loaded.' };
   if (!auth.user) return { status: 'signed_out' };
-  const { data: memberships, error: membershipError } = await client.from('batch_members').select('batch_id').eq('user_id', auth.user.id);
-  if (membershipError) return { status: 'error', message: 'Your next session could not be loaded.' };
-  const batchIds = [...new Set((memberships ?? []).map(row => String(row.batch_id)))];
-  if (!batchIds.length) return { status: 'ready', data: null };
-  const { data: session, error } = await client.from('sessions')
-    .select('session_id,batch_id,title,starts_at,ends_at,status,cancellation_or_change_reason')
-    .in('batch_id', batchIds).in('status', ['upcoming', 'live']).gte('ends_at', new Date().toISOString())
-    .order('starts_at', { ascending: true }).limit(1).maybeSingle();
-  if (error) return { status: 'error', message: 'Your next session could not be loaded.' };
-  if (!session) return { status: 'ready', data: null };
+  const participant=await getMemberParticipantId(client,auth.user.id);
+  if(participant.error)return{status:'error',message:'Your next session could not be loaded.'};
+  if(!participant.id)return{status:'ready',data:null};
+  const sessions=await getMemberSessionRows(client,participant.id);
+  if(sessions.error)return{status:'error',message:'Your next session could not be loaded.'};
+  const session=sessions.rows.filter(row=>['upcoming','live'].includes(row.status)&&row.ends_at>=new Date().toISOString()).sort((a,b)=>a.starts_at.localeCompare(b.starts_at))[0]??null;
+  if(!session)return{status:'ready',data:null};
   const meeting = await getMemberSessionJoinUrl(session.session_id);
   if (meeting.status !== 'ready') return meeting;
   return { status: 'ready', data: { session: session as MemberSession, joinUrl: meeting.data } };
@@ -99,28 +105,18 @@ export async function getMemberSessionDetail(sessionId: string): Promise<QueryRe
   if (authError) return { status: 'error', message: 'We could not check your sign-in. Please try again.' };
   if (!auth.user) return { status: 'signed_out' };
 
-  const { data: memberships, error: membershipError } = await client.from('batch_members').select('batch_id').eq('user_id', auth.user.id);
-  if (membershipError) return { status: 'error', message: 'Session details could not be loaded.' };
-  const batchIds = [...new Set((memberships ?? []).map(row => String(row.batch_id)))];
-  if (!batchIds.length) return { status: 'ready', data: null };
-
-  const { data: sessionData, error: sessionError } = await client.from('sessions')
-    .select('session_id,batch_id,title,starts_at,ends_at,status,cancellation_or_change_reason')
-    .eq('session_id', sessionId).in('batch_id', batchIds).maybeSingle();
-  if (sessionError) return { status: 'error', message: 'Session details could not be loaded.' };
-  if (!sessionData) return { status: 'ready', data: null };
-
-  const [attendanceResult, intervalResult] = await Promise.all([
-    client.from('attendance').select('status,presence_seconds,verified_video_seconds,facilitator_note,correction_reason').eq('session_id', sessionId).eq('user_id', auth.user.id).maybeSingle(),
-    client.from('attendance_intervals').select('interval_id,joined_at,left_at,source,verified').eq('session_id', sessionId).eq('user_id', auth.user.id).order('joined_at'),
-  ]);
-  if (attendanceResult.error || intervalResult.error) return { status: 'error', message: 'Attendance evidence could not be loaded.' };
-  return {
-    status: 'ready',
-    data: {
-      session: sessionData as MemberSession,
-      attendance: attendanceResult.data as AttendanceSummary,
-      intervals: (intervalResult.data ?? []) as AttendanceInterval[],
-    },
-  };
+  const participant=await getMemberParticipantId(client,auth.user.id);
+  if(participant.error)return{status:'error',message:'Session details could not be loaded.'};
+  if(!participant.id)return{status:'ready',data:null};
+  const {data:roster,error:rosterError}=await client.from('session_participants').select('session_id').eq('session_id',sessionId).eq('participant_id',participant.id).in('roster_status',['expected','completed']).maybeSingle();
+  if(rosterError)return{status:'error',message:'Session details could not be loaded.'};
+  if(!roster)return{status:'ready',data:null};
+  const {data:sessionData,error:sessionError}=await client.from('sessions').select('session_id,batch_id,title,starts_at,ends_at,status,cancellation_or_change_reason').eq('session_id',sessionId).maybeSingle();
+  if(sessionError)return{status:'error',message:'Session details could not be loaded.'};if(!sessionData)return{status:'ready',data:null};
+  const attendanceResult=await client.from('attendance').select('attendance_id,attendance_detail_status,presence_seconds,verified_video_seconds,facilitator_note,correction_reason').eq('session_id',sessionId).eq('participant_id',participant.id).maybeSingle();
+  if(attendanceResult.error)return{status:'error',message:'Attendance evidence could not be loaded.'};
+  const intervalResult=attendanceResult.data?await client.from('attendance_intervals').select('interval_id,joined_at,left_at,source,verified').eq('attendance_id',attendanceResult.data.attendance_id).order('joined_at'):{data:[],error:null};
+  if(intervalResult.error)return{status:'error',message:'Attendance evidence could not be loaded.'};
+  const attendance=attendanceResult.data?{status:attendanceResult.data.attendance_detail_status,presence_seconds:attendanceResult.data.presence_seconds,verified_video_seconds:attendanceResult.data.verified_video_seconds,facilitator_note:attendanceResult.data.facilitator_note,correction_reason:attendanceResult.data.correction_reason}:null;
+  return{status:'ready',data:{session:sessionData as MemberSession,attendance:attendance as AttendanceSummary,intervals:(intervalResult.data??[]) as AttendanceInterval[]}};
 }
