@@ -10,6 +10,7 @@ export type MemberSession = {
   ends_at: string;
   status: 'upcoming' | 'live' | 'completed' | 'cancelled' | 'rescheduled';
   cancellation_or_change_reason: string | null;
+  meeting_url?:string|null;
 };
 export type AttendanceInterval = {
   interval_id: string;
@@ -40,8 +41,13 @@ async function getMemberSessionRows(client: NonNullable<ReturnType<typeof create
   const {data:roster,error:rosterError}=await client.from('session_participants').select('session_id').eq('participant_id',participantId).in('roster_status',['expected','completed']);
   if(rosterError)return{rows:[],error:true};
   const ids=[...new Set((roster??[]).map(row=>row.session_id))];if(!ids.length)return{rows:[],error:false};
-  const {data,error}=await client.from('sessions').select('session_id,batch_id,title,starts_at,ends_at,status,cancellation_or_change_reason').in('session_id',ids).order('starts_at',{ascending:false});
-  return{rows:(data??[]) as MemberSession[],error:Boolean(error)};
+  const [{data,error},{data:meetings,error:meetingError}]=await Promise.all([
+    client.from('sessions').select('session_id,batch_id,title,starts_at,ends_at,status,cancellation_or_change_reason').in('session_id',ids).order('starts_at',{ascending:false}),
+    client.from('session_meetings').select('session_id,join_url').in('session_id',ids),
+  ]);
+  if(error||meetingError)return{rows:[],error:true};
+  const links=new Map((meetings??[]).map(row=>[row.session_id,row.join_url]));
+  return{rows:(data??[]).map(row=>({...row,meeting_url:links.get(row.session_id)??null})) as MemberSession[],error:false};
 }
 
 export async function getMemberSessions(): Promise<QueryResult<MemberSession[]>> {
