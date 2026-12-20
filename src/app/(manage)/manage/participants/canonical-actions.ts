@@ -353,7 +353,7 @@ export async function inviteExistingParticipant(participantId: string): Promise<
     const admin = createAdminClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(participant.email, {
       data: { full_name: participant.full_name, participant_id: participant.participant_id },
-      redirectTo: `${base.replace(/\/$/, '')}/login/update-password`,
+      redirectTo: `${base.replace(/\/$/, '')}/auth/confirm?next=%2Flogin%2Fupdate-password`,
     });
     if (inviteError) return { ok: false, message: 'Invitation could not be sent. The participant record remains unchanged; verify the email and Supabase delivery settings.' };
     await team.data.client.from('participant_communications').insert({ participant_id: participant.participant_id, message_type: 'account_invitation', channel: 'email', subject: 'Account invitation', message_summary: 'Account invitation requested through Supabase Auth.', status: 'sent', sent_at: new Date().toISOString(), created_by: team.data.userId });
