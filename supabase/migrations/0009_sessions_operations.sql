@@ -1,4 +1,13 @@
 -- Additive session operations metadata and immutable activity history.
+-- Let members read only their own snapshotted session occurrences and those occurrences' shared link.
+create policy sessions_read_expected_participant on public.sessions for select to authenticated using (
+  exists(select 1 from public.session_participants sp join public.participants p on p.participant_id=sp.participant_id
+    where sp.session_id=sessions.session_id and p.auth_user_id=(select auth.uid()) and sp.roster_status in ('expected','completed'))
+);
+create policy session_meetings_read_expected_participant on public.session_meetings for select to authenticated using (
+  exists(select 1 from public.session_participants sp join public.participants p on p.participant_id=sp.participant_id
+    where sp.session_id=session_meetings.session_id and p.auth_user_id=(select auth.uid()) and sp.roster_status in ('expected','completed'))
+);
 -- Existing sessions, batch schedules, meeting links, and Attendance remain the sources of truth.
 alter table public.sessions
   add column if not exists session_type text not null default 'regular_practice'

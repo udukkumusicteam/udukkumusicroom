@@ -13,6 +13,7 @@ import { signOutFromPortal } from '@/lib/queries/auth';
 import { ParticipantsConsole } from '@/components/manage/ParticipantsConsole';
 import { AttendanceConsole } from '@/components/manage/AttendanceConsole';
 import { SessionsConsole } from '@/components/manage/SessionsConsole';
+import { BatchesConsole } from '@/components/manage/BatchesConsole';
 import { getOverviewCounts } from '@/app/(manage)/manage/overview/actions';
 
 type Item = { label: string; icon: typeof LayoutDashboard };
@@ -131,8 +132,8 @@ export default function ManagePage() {
     <section className="manage-main">
       <header className="manage-topbar"><button className="manage-menu" aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={21} /></button><div className="manage-crumb">Team portal <span>/</span> <b>{active}</b></div><div className="manage-top-actions"><button aria-label="Notifications" onClick={() => notify('You have no new notifications.')}><Bell size={18} /></button><button className="manage-user" onClick={() => select('Settings')}><span className="staff-avatar"><ShieldCheck size={16} /></span><span>Udukku team</span><ChevronDown size={14} /></button></div></header>
       <div className="manage-content">
-        {active !== 'Sessions' && <div className="manage-page-heading"><div><div className="section-kicker">{active === 'Overview' ? 'YOUR MUSIC ROOM' : config.eyebrow}</div><h1>{active === 'Overview' ? 'Overview' : config.title}</h1><p>{config.detail}</p></div>{config.action && active !== 'Participants' && <button className="manage-primary" onClick={() => openCreate()}><Plus size={16} />{config.action}</button>}</div>}
-        {active === 'Sessions' ? <SessionsConsole /> : active === 'Participants' ? <ParticipantsConsole /> : active === 'Attendance' ? <AttendanceConsole /> : active === 'Overview' ? <>
+        {active !== 'Sessions' && active !== 'Batches' && <div className="manage-page-heading"><div><div className="section-kicker">{active === 'Overview' ? 'YOUR MUSIC ROOM' : config.eyebrow}</div><h1>{active === 'Overview' ? 'Overview' : config.title}</h1><p>{config.detail}</p></div>{config.action && active !== 'Participants' && <button className="manage-primary" onClick={() => openCreate()}><Plus size={16} />{config.action}</button>}</div>}
+        {active === 'Batches' ? <BatchesConsole /> : active === 'Sessions' ? <SessionsConsole /> : active === 'Participants' ? <ParticipantsConsole /> : active === 'Attendance' ? <AttendanceConsole /> : active === 'Overview' ? <>
           {overviewError ? <div className="members-state" role="alert"><h2>Overview analytics unavailable</h2><p>{overviewError}</p><button className="manage-outline" onClick={() => { setOverviewCounts(null); setOverviewRefresh(value => value + 1); }}>Try again</button></div> : null}
           <div className="manage-metrics" aria-live="polite">{[
             { label: 'Participants', count: overviewCounts?.participants, route: 'Participants', note: 'member accounts' },
