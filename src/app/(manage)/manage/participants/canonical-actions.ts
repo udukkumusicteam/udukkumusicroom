@@ -167,11 +167,16 @@ export type NewParticipant = Pick<ParticipantRow, 'full_name' | 'email' | 'phone
   registration_source?: string;
 };
 
-type LeadCreationResult = Result<{ participant: ParticipantRow; possibleDuplicates: ParticipantRow[] }> | { ok: false; message: string; possibleDuplicates: ParticipantRow[] };
+type LeadCreationResult = Result<{ participant: ParticipantRow; possibleDuplicates: ParticipantRow[]; invitationMessage?: string }> | { ok: false; message: string; possibleDuplicates: ParticipantRow[] };
 
-export async function createParticipantLead(input: NewParticipant, confirmPossibleDuplicate = false): Promise<LeadCreationResult> {
+export async function createParticipantLead(input: NewParticipant, confirmPossibleDuplicate = false, sendInvitation = false): Promise<LeadCreationResult> {
   const team = await getTeam();
   if (!team.ok) return team;
+  if (sendInvitation) {
+    if (!team.data.roles.has('admin')) return {ok:false,message:'Only administrators can send account invitations.'};
+    if (!input.email?.trim()) return {ok:false,message:'Enter an email address before selecting an invitation.'};
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !(process.env.APP_BASE_URL || (process.env.NODE_ENV==='development'?'http://localhost:3000':''))) return {ok:false,message:'Server-only invitation settings are incomplete; no lead was created.'};
+  }
   const fullName = (input.full_name ?? '').trim();
   if (!fullName || fullName.length > 120) return { ok: false, message: 'Enter a participant name of 1–120 characters.' };
   const bounded = [input.phone,input.whatsapp_number,input.city,input.instrument_or_style,input.experience_level,input.musical_goals,input.practice_requirements,input.enquiry_details,input.registration_source];
@@ -207,8 +212,22 @@ export async function createParticipantLead(input: NewParticipant, confirmPossib
   }).select('participant_id,participant_code,auth_user_id,full_name,email,phone,whatsapp_number,city,registration_date,registration_status,administrative_status,instrument_or_style,experience_level,musical_goals,returning_after_break,practice_requirements,enquiry_details,registration_source,created_at').single();
   if (error || !data) return { ok: false, message: `Participant lead could not be created: ${error?.message ?? 'the database returned no participant row'}${error?.code ? ` (code ${error.code})` : ''}` };
   await team.data.client.from('participant_activity').insert({ participant_id: data.participant_id, action: 'participant_created', after_data: { registration_status: 'lead' }, actor_user_id: team.data.userId });
+  let invitationMessage:string|undefined;
+  if (sendInvitation) {
+    const base=process.env.APP_BASE_URL || (process.env.NODE_ENV==='development'?'http://localhost:3000':'');
+    try {
+      const admin=createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
+      const redirectBase=base.endsWith('/')?base.slice(0,-1):base;
+      const {error:inviteError}=await admin.auth.admin.inviteUserByEmail(data.email!,{data:{full_name:data.full_name,participant_id:data.participant_id},redirectTo:`${redirectBase}/auth/confirm?next=%2Flogin%2Fupdate-password`});
+      if (inviteError) invitationMessage=`Lead saved, but the invitation email could not be sent: ${inviteError.message}`;
+      else {
+        await team.data.client.from('participant_communications').insert({participant_id:data.participant_id,message_type:'account_invitation',channel:'email',subject:'Account invitation',message_summary:'Account invitation sent while creating the participant lead.',status:'sent',sent_at:new Date().toISOString(),created_by:team.data.userId});
+        invitationMessage=`Invitation email sent to ${data.email}.`;
+      }
+    } catch { invitationMessage='Lead saved, but the invitation service could not be reached; you can retry the invitation from the participant profile.'; }
+  }
   revalidatePath('/manage/participants');
-  return { ok: true, data: { participant: data as ParticipantRow, possibleDuplicates: matches } };
+  return { ok: true, data: { participant: data as ParticipantRow, possibleDuplicates: matches, invitationMessage } };
 }
 
 export async function prepareParticipantEnrollment(input: {
