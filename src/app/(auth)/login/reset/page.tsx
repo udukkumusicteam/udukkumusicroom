@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { requestPasswordReset } from '@/lib/queries/auth';
+import { requestPasswordReset } from './actions';
 
 export default function ResetPasswordPage() {
   const [message, setMessage] = useState('');
@@ -16,7 +16,7 @@ export default function ResetPasswordPage() {
     event.preventDefault();
     setBusy(true);
     const email = String(new FormData(event.currentTarget).get('email') ?? '');
-    const result = await requestPasswordReset(email, `${window.location.origin}/auth/confirm?next=%2Flogin%2Fupdate-password`);
+    const result = await requestPasswordReset(email);
     setMessage(result.message);
     setBusy(false);
   }
