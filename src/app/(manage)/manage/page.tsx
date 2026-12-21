@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import {
-  Activity, ArrowDownToLine, ArrowRight, Bell, CalendarDays, ChevronDown,
+  Activity, ArrowRight, Bell, CalendarDays, ChevronDown,
   CreditCard, Download, LayoutDashboard, Menu, Megaphone, MoreHorizontal,
   Plus, Search, Settings, ShieldCheck, Users, WalletCards, X, Pencil, Trash2,
 } from 'lucide-react';
@@ -26,7 +26,7 @@ const items: Item[] = [
   { label: 'Attendance', icon: Activity }, { label: 'Batches', icon: Users },
   { label: 'Sessions', icon: CalendarDays }, { label: 'Cashback', icon: WalletCards },
   { label: 'Payments', icon: CreditCard }, { label: 'Community', icon: Megaphone },
-  { label: 'Analytics', icon: ArrowDownToLine }, { label: 'Settings', icon: Settings },
+  { label: 'Settings', icon: Settings },
 ];
 const paths: Record<string, string> = {
   Overview: '/manage', Participants: '/manage/participants', Attendance: '/manage/attendance',
