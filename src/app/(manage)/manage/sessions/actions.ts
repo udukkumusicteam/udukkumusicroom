@@ -2,7 +2,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Supabase relation selections have generated-untyped relation payloads. */
 
 import 'server-only';
-import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 
@@ -17,14 +16,12 @@ async function team(adminOnly = false) {
   if (error || !(adminOnly ? roleSet.has('admin') : ['admin', 'facilitator', 'community_growth'].some(role => roleSet.has(role)))) return { error: 'You do not have permission to manage sessions.' } as const;
   return { client, userId: user.id, roleSet } as const;
 }
-async function writeSessionMeetingLink(sessionId:string,joinUrl:string,providerMeetingId:string|null):Promise<string|null>{
-  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if(!url||!key)return 'Meeting links need the server-only Supabase service key configured.';
-  const admin=createAdminClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-  if(!joinUrl){const{error}=await admin.from('session_meetings').delete().eq('session_id',sessionId);return error?'Existing meeting link could not be removed.':null;}
-  const{data:current}=await admin.from('session_meetings').select('provider,provider_meeting_id').eq('session_id',sessionId).maybeSingle();
-  const{error}=await admin.from('session_meetings').upsert({session_id:sessionId,provider:current?.provider??'manual',provider_meeting_id:providerMeetingId??current?.provider_meeting_id??null,join_url:joinUrl},{onConflict:'session_id'});
-  return error?'Meeting link could not be saved.':null;
+async function writeSessionMeetingLink(client:NonNullable<Awaited<ReturnType<typeof createClient>>>,sessionId:string,joinUrl:string,providerMeetingId:string|null):Promise<string|null>{
+  if(!joinUrl){const{error}=await client.from('session_meetings').delete().eq('session_id',sessionId);return error?`Meeting link could not be removed: ${error.message}${error.code?` (${error.code})`:''}`:null;}
+  const{data:current,error:readError}=await client.from('session_meetings').select('provider,provider_meeting_id').eq('session_id',sessionId).maybeSingle();
+  if(readError)return `Existing meeting link could not be read: ${readError.message}${readError.code?` (${readError.code})`:''}`;
+  const{error}=await client.from('session_meetings').upsert({session_id:sessionId,provider:current?.provider??'manual',provider_meeting_id:providerMeetingId??current?.provider_meeting_id??null,join_url:joinUrl},{onConflict:'session_id'});
+  return error?`Meeting link could not be saved: ${error.message}${error.code?` (${error.code})`:''}`:null;
 }
 
 export type SessionRow = { session_id: string; batch_id: string; title: string; starts_at: string; ends_at: string; status: string; facilitator_user_id: string | null; facilitator_name?:string|null; cancellation_or_change_reason: string | null; batch: string; facilitator: string; expected: number; pending: number; meeting_url: string | null; canEditMeetingLink: boolean };
@@ -67,13 +64,13 @@ export async function getSessions(): Promise<Result<SessionsData>> {
 }
 export async function createSession(input:{title:string;batch_id:string;starts_at:string;ends_at:string;facilitator_user_id:string;facilitator_name?:string;meeting_url?:string;provider_meeting_id?:string;session_type?:string}):Promise<Result<{id:string}>> {
   const t=await team(true);if('error'in t)return{ok:false,message:t.error??'You do not have permission to manage sessions.'};
-  if(!input.title.trim()||!input.batch_id||!Number.isFinite(Date.parse(input.starts_at))||!Number.isFinite(Date.parse(input.ends_at))||Date.parse(input.ends_at)<=Date.parse(input.starts_at))return{ok:false,message:'Enter a title, batch, and valid start/end times.'};if(input.meeting_url?.trim()){try{if(new URL(input.meeting_url).protocol!=='https:')return{ok:false,message:'Meeting links must use HTTPS.'};}catch{return{ok:false,message:'Enter a valid HTTPS meeting link.'}}if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return{ok:false,message:'Meeting links need the server-only Supabase service key configured before creating this session.'};}
+  if(!input.title.trim()||!input.batch_id||!Number.isFinite(Date.parse(input.starts_at))||!Number.isFinite(Date.parse(input.ends_at))||Date.parse(input.ends_at)<=Date.parse(input.starts_at))return{ok:false,message:'Enter a title, batch, and valid start/end times.'};if(input.meeting_url?.trim()){try{if(new URL(input.meeting_url).protocol!=='https:')return{ok:false,message:'Meeting links must use HTTPS.'};}catch{return{ok:false,message:'Enter a valid HTTPS meeting link.'}}}
   const profileResult=input.facilitator_user_id?'':await t.client.from('profiles').select('user_id,full_name');const facilitatorUserId=input.facilitator_user_id||((profileResult as any).data?.find((p:any)=>(p.full_name??'').trim().toLowerCase()===(input.facilitator_name??'').trim().toLowerCase())?.user_id??'');const facilitatorName=input.facilitator_name?.trim()||((profileResult as any).data?.find((p:any)=>p.user_id===facilitatorUserId)?.full_name??null);const overlap=facilitatorUserId?await t.client.from('sessions').select('session_id,title,starts_at,ends_at').eq('facilitator_user_id',facilitatorUserId).not('status','in','(cancelled,rescheduled)').lt('starts_at',input.ends_at).gt('ends_at',input.starts_at):{data:[]};
   if(overlap.data?.length)return{ok:false,message:`Facilitator conflict: ${overlap.data[0].title} overlaps this time.`};
   const sessionValues={title:input.title.trim(),batch_id:input.batch_id,starts_at:input.starts_at,ends_at:input.ends_at,facilitator_user_id:facilitatorUserId||null,facilitator_name:facilitatorName,status:'upcoming',session_type:input.session_type??'regular_practice'};let {data,error}=await t.client.from('sessions').insert(sessionValues).select('session_id').single();
   if(error&&(error.code==='42703'||error.code==='PGRST204'||/facilitator_name.*(column|schema cache)|column .*facilitator_name/i.test(error.message??''))){if(facilitatorName&&!facilitatorUserId)return{ok:false,message:'Apply migration 0022 to save a free-text facilitator name.'};const legacyValues={...sessionValues};delete (legacyValues as any).facilitator_name;({data,error}=await t.client.from('sessions').insert(legacyValues).select('session_id').single());}
   if(error||!data)return{ok:false,message:`Session could not be created: ${error?.message??'database returned no session'}${error?.code?` (code ${error.code})`:''}`};
-  if(input.meeting_url?.trim()){const linkError=await writeSessionMeetingLink(data.session_id,input.meeting_url.trim(),input.provider_meeting_id?.trim()||null);if(linkError)return{ok:false,message:`Session was created, but ${linkError.toLowerCase()}`};}
+  if(input.meeting_url?.trim()){const linkError=await writeSessionMeetingLink(t.client,data.session_id,input.meeting_url.trim(),input.provider_meeting_id?.trim()||null);if(linkError)return{ok:false,message:`Session was created, but ${linkError.toLowerCase()}`};}
   await t.client.rpc('sync_session_participant_roster',{_session_id:data.session_id});
   await t.client.rpc('notify_session_participants',{_session_id:data.session_id,_event_type:'scheduled',_title:'New practice session scheduled',_body:`${input.title.trim()} is scheduled for ${new Date(input.starts_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}.`});
   revalidatePath('/manage/sessions');revalidatePath('/manage/attendance');return{ok:true,data:{id:data.session_id}};
@@ -87,7 +84,7 @@ export async function saveSessionMeetingLink(sessionId:string,joinUrl:string):Pr
  if(!admin&&!(facilitator&&session.facilitator_user_id===t.userId))return{ok:false,message:'Only an administrator or the assigned facilitator can update this meeting link.'};
  const cleanUrl=joinUrl.trim();
  if(cleanUrl){try{const parsed=new URL(cleanUrl);if(parsed.protocol!=='https:'||cleanUrl.length>2048)return{ok:false,message:'Enter a valid HTTPS meeting URL up to 2,048 characters.'};}catch{return{ok:false,message:'Enter a valid HTTPS meeting URL.'};}}
- const linkError=await writeSessionMeetingLink(sessionId,cleanUrl,null);
+ const linkError=await writeSessionMeetingLink(t.client,sessionId,cleanUrl,null);
  if(linkError)return{ok:false,message:linkError};
  revalidatePath('/manage/sessions');revalidatePath('/room/sessions');revalidatePath('/room/batch');
  return{ok:true,data:{saved:true}};
