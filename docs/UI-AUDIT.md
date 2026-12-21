@@ -1,52 +1,68 @@
-# Portal UI and maintainability audit
+# Team Portal production audit status
 
 **Audit date:** 2026-12-10
-**Scope:** repository/source inspection, dependency audit, TypeScript/lint/unit/build checks, and HTTP route smoke checks. No real Supabase project or browser automation environment is configured; pixel-level desktop/mobile screenshot review was not possible.
+**Scope:** repository-level review of Team Portal routes, components, server actions, Supabase client boundaries, migration definitions, navigation, integration routes, tests, and production build. This is not a live database or production-environment certification.
 
 ## Executive result
 
-The app is still a prototype, not a production-ready portal. The member session list, next-session card, and shareable session-detail view now have a Supabase query seam, but the other member views are mostly static. All team CRUD currently uses browser local storage and does not call the database. No real attendance reconciliation, payout, or production analytics flow exists.
+**Not certified production-ready yet.** The Team Portal has real Supabase-backed workflows, but this audit sandbox had no Supabase URL/key, database connection, SQL client, deployed environment configuration, or browser automation. We could not verify production data integrity, execute RLS denial tests, or complete the cross-module workflows against a real database. Build success alone does not satisfy the requested production audit.
 
-## Findings
+## Work completed in this audit
 
-### Critical before using real data
+- Replaced the generic browser-local CRUD branch in the management shell and removed the unused `portal-demo-store`; this removes fake local module records and the misleading “clear all entries” action from Team Portal navigation.
+- Removed the obsolete Analytics route/shortcut instead of presenting local-storage counts as analytics.
+- Connected the top-bar notification control to the signed-in user's `notifications` rows, with per-row mark-read updates. Reads/writes remain subject to existing notification RLS.
+- Fixed Community recipient display lookup to use the targeted participant query instead of the unrelated active-participant list.
+- Removed server console logging of participant query errors to avoid leaking database messages/hints into application logs.
+- Added migration `0027_net_refunds_in_invoice_balances.sql`: confirmed refunds reduce net receipts and reopen the invoice balance without changing historical transactions.
+- Updated operational docs to remove outdated prototype descriptions and state the current verification boundary.
+- Added production HTTP hardening headers (MIME sniffing, frame embedding, referrer, permissions, and HSTS controls) and disabled the `X-Powered-By` banner.
 
-1. **Authentication can be bypassed in unconfigured preview mode.** If both public Supabase environment values are absent, middleware intentionally allows portal routes and the login screen exposes direct portal links. This is useful for local visual review only; it is not access control. Configure Supabase, verify middleware role gates, and test RLS before real accounts/data.
-2. **Draft database migrations are not runtime-verified.** The repository has two migrations; neither has been applied or RLS-tested in PostgreSQL/Supabase. The external build prompt's third migration/functions are not present. Supabase reads/auth therefore cannot be treated as production-ready.
-3. **Team data is not backend data.** Participants, batches, sessions, attendance notes, payment references, community content, settings, and analytics are currently local-storage prototype records. They do not synchronize between devices/users and must not be used as real records.
+## Checks run
 
-### High product/functionality gaps
+- `npm run typecheck` — passed.
+- `npm run lint` — passed with no lint warnings after cleanup.
+- `npm test` — passed, 5/5 tests. These test the cashback helper only; they do not test workflows or database behavior.
+- `npm run build` — passed, including the client-secret scan.
+- `npm audit --omit=dev` — 0 production dependency vulnerabilities reported (does not cover runtime misconfiguration or application logic).
+- `git diff --check` — passed.
+- Production build smoke request to `/login` returned 200 with the configured security headers. Additional production-server smoke requests to `/manage` on ports 3000 and 3001 returned 200. These unauthenticated responses do not validate protected server actions or database-backed rendering.
+- HTTP smoke checks against local development server: `/manage`, `/manage/settings`, `/manage/settings/payment`, `/manage/community`, `/manage/participants`, `/manage/batches`, `/manage/sessions`, `/manage/attendance`, `/manage/cashback`, `/manage/payments`, and `/login/team` returned 200; `/auth/confirm` redirected as expected without credentials; the POST-only Zoom webhook returned 405 to GET. `/manage/analytics` is intentionally removed.
 
-4. **Member feature set is incomplete.** Sessions have a query/list/detail path; the progress calendar/ring, batch weekday strip, attendance streak, cashback state timeline, payout history, community feed, and profile details/goals do not yet read backend data. Several dashboard metrics are static empty values.
-5. **Team feature set is incomplete.** The attendance module is a note-entry form rather than session reconciliation; there is no provider-evidence-vs-facilitator comparison, bulk attendance marking, discrepancy queue, or audit drawer. The new session-link query is provider-neutral, but legacy Zoom schema objects remain until a forward migration is applied and any required data is preserved. Cashback is a read-only hardcoded table; there is no run review/second-person approval. Payments are not split into subscription receipts and payouts. Analytics are local record counts, and settings are ordinary local entries.
-6. **Search and work queues are not implemented to spec.** Search only filters the current local module; there is no global participant/batch/session search. Rail counts and overview metrics do not represent verified outstanding work or drill into filtered queues.
-7. **Several actions are still UI-only or incomplete.** Personal-goal actions do not save goals. Community entries do not publish. Settings do not update portal configuration. Attendance notes do not alter attendance validity. No destructive or financial action can safely execute against a backend yet.
-8. **Business configuration is duplicated in UI.** Package names/prices and cashback bands are rendered as literal UI copy in addition to the brochure helper/constants. This creates drift risk; move display copy to a single approved source once the policy model is settled.
+## Module-by-module status
 
-### Accessibility, reliability, and maintainability
+| Area | Repository-level finding | Live verification |
+|---|---|---|
+| Overview | Uses a Supabase server action for counts; failures now use neutral wording. | Query and role matrix not tested against database. |
+| Participants | Uses canonical `participants` IDs, role-checked server actions, enrollment and batch/member relations, and protected-detail workflows. Query is capped at 500; UI does not yet provide robust server pagination. | Duplicate/orphan scans and member/team role leakage tests blocked. |
+| Batches | Uses `participant_batch_assignments`, active memberships, effective dates and historical assignments. | Counts/transfers/schedule workflows not exercised against live data. |
+| Sessions | Session CRUD, batch linkage, roster sync, notifications, meeting links and delete workflow exist. Historical session deletion is intentionally destructive and has safeguards, but production behavior needs database verification. | No Google Meet integration; Zoom webhook is not equivalent. Session/attendance end-to-end test blocked. |
+| Attendance | Supabase-backed records, verification states, intervals and review actions exist. Camera evidence is not inferred from meeting duration. | No live reconciliation or RLS test; E2E workflow blocked. |
+| Cashback | Versioned policy/run/review/payout schema and workflows exist; unknown brochure tier remains manual review. | No active approved live policy or payout certification. Settings proposals do not activate payout rules. |
+| Payments | Invoice, payment, proof, refund and dispute flows exist. Migration 0027 corrects refunded-balance math. | 0027 was applied and key catalog/security predicates were verified in production. No refunds exist to reconcile; no payment/refund lifecycle was exercised. |
+| Community | Recipient rows, audience targeting, read state, scheduling, RLS functions and private replies are defined in migration 0025. | User reported 0025 applied, but privacy/recipient-targeting RLS tests are not independently verified. |
+| Settings | Settings sections, role-checked read/write RPCs, immutable version/audit records and effective-date schedules are defined by migration 0026. | User reported SQL applied. Some configuration records are explicitly not wired to operational module behavior; team invitations/custom roles and live integration controls are incomplete. |
+| Auth / access | Middleware checks Supabase user and role before protected routes; server actions perform their own role checks. Local unconfigured preview is intentionally non-production only. | Production env, redirects, cookie settings, role matrix, direct API/RPC attacks and sign-in recovery not independently tested. |
 
-9. **Keyboard/focus behavior needs work.** Mobile navigation sheets lack Escape handling/focus restoration, and modal forms do not implement a focus trap. Add automated keyboard and screen-reader checks.
-10. **Local storage is weakly validated.** Parsed entries are trusted after only checking that each module value is an array; malformed records can break rendering. Storage quota/write failures have no user-facing recovery path.
-11. **End-to-end coverage is missing.** Current tests cover five cashback-helper cases only. No auth journey, RLS matrix, route-state, local-storage failure, reconciliation, or browser-responsive tests exist yet. CI covers typecheck/lint/unit/build only; there is no SQL test job because a PostgreSQL-compatible test setup has not been established.
-12. **Visual screenshot verification is outstanding.** The required 1440px and 390×844 screenshots have not been captured or inspected in this workspace. Current checks do not establish zero horizontal overflow, exact visual match, or full contrast compliance.
+## Material remaining blockers
 
-## Fixes made during this audit
+1. **Database and data consistency:** production SQL access was available for the payments/auth checks recorded below, but canonical uniqueness, participant/batch/session orphan records, and roster consistency were not audited. Run read-only duplicate/orphan diagnostics on a production snapshot and investigate before any repair.
+2. **RLS and backend authorization:** live inspection covered financial table policies, invoice-balance view grants/draft filtering, role-helper definitions, user_roles RLS/privileges, and signup-review authorization. A member-context view read returned zero rows. This is not a full live matrix; test every action as admin, finance, facilitator, Community/Growth, member, and unauthenticated user through direct Supabase REST/RPC calls. The role enum has fixed built-in roles; arbitrary custom roles are not implemented.
+3. **Cross-module settings:** package, batch, attendance, notification, client-dashboard and integration values can be stored, but not all operational modules consume them. Do not tell operators that saving these settings changes live module behavior.
+4. **Team administration:** settings describe roles but do not provide a complete team invite/deactivate/resend/custom-role permission-management workflow.
+5. **External integrations:** Google Meet OAuth/API, email provider and payment gateway are not verified/configured in this workspace. No credentials should be entered into frontend settings.
+6. **Data management:** retention, backups/recovery and permission-controlled exports are not fully implemented or verified. Confirm Supabase backup/PITR configuration and recovery procedures with the project operator.
+7. **Browser QA:** no Playwright/browser session was available for keyboard, screen-reader, modal focus, desktop/tablet/mobile overflow or screenshot verification. Local HTTP route responses are only smoke checks.
+8. **Pagination/performance:** several action queries have fixed limits (for example participant lists 500, payment lists 500, community messages 250, session lists 500). Large operational datasets may be silently truncated; proper server-side pagination and workload/index profiling remain necessary.
 
-- Sign-out now calls Supabase Auth before navigating away.
-- Partial Supabase configuration no longer silently enables unprotected portal routes; only the fully unconfigured local case stays in preview mode.
-- Accounts without a recognized role no longer bounce between member/team routes.
-- Cancelled, rescheduled, or completed sessions now show their state instead of an inaccurate join-window reason.
-- Unknown member/team paths now return 404 rather than silently rendering Home/Overview.
-- Removed an empty cashback paragraph and improved several low-contrast small-text colors.
-- Fixed the mobile sign-in screen’s portal switch and secondary-link spacing so the Member/Udukku team choices and password-reset/portal links no longer run together.
-- Updated the PostCSS dependency tree using overrides; `npm audit` reports zero known vulnerabilities.
+## Database changes and live checks
 
-## Recommended order
+- Migration `0027_net_refunds_in_invoice_balances.sql` was applied by the project operator to the production database during this audit. The SQL Editor reported success. Live catalog checks confirmed the refund trigger, refund-aware balance view, revised status function, `SECURITY DEFINER`, empty `search_path`, security barrier, and draft-invoice filter.
+- Live aggregate checks found 0 confirmed refunds, 0 missing invoice links, 0 invoice/payment mismatches, and 0 confirmed over-refunds. The invoice status comparison returned no non-draft/non-cancelled rows; the invoice status count showed one draft invoice. Thus the migration reconciliation updated no historical invoice rows. The migration is additive and historical payment/refund records were not edited.
+- Live financial RLS checks confirmed RLS enabled on invoices, invoice adjustments, payments, refunds, and refund requests; finance/admin write policies; participant-scoped read policies; no direct anon view access; authenticated view access. `user_roles` RLS allows self/admin reads and direct authenticated insert/update/delete privileges were false. The `has_role` and `is_finance_or_admin` helpers are `STABLE SECURITY DEFINER` with empty `search_path`; signup and signup-review functions were inspected and are admin-gated/member-only as appropriate. A temporary authenticated member context observed zero invoice-balance rows, consistent with the sole draft invoice being hidden; no financial rows were created or changed for this check.
+- `supabase_migrations.schema_migrations` was absent, so production migration history is not independently recorded in the standard table. Record migration 0027 in the project’s deployment/change log. A refund lifecycle was not exercised because there are no test refunds and synthetic financial entries must not be created in production.
+- The owner previously confirmed migrations `0025` and `0026` were applied; this audit did not independently verify those migration definitions beyond relevant live schema/function checks.
 
-1. Choose and run the actual schema in an isolated disposable Supabase/Postgres environment; add SQL/RLS tests and reconcile the schema/functions with the Udukku source documents.
-2. Configure Supabase in a non-production project; implement and test member/staff role access, sign-in, sign-out, password recovery, and route/RLS denial cases.
-3. Replace local-storage management operations with domain query/server-action modules; add loading/error/empty states and audit records.
-4. Build attendance reconciliation first, then the member session verdict/evidence views, keeping provider evidence distinct from facilitator input.
-5. Add versioned cashback run calculation/review/approval only after policy and evidence are approved; otherwise keep the member amount pending and do not create payouts.
-6. Complete remaining member features, global search, work queues, audit drawer, payment ledger, and settings.
-7. Add Playwright flows, SQL tests, screenshot checks at 1440px and 390×844, keyboard/focus tests, and verify no horizontal overflow.
+## Release recommendation
+
+The audit remains **incomplete and is not production certification**. Static code checks and the financial migration’s production structure/RLS predicates were reviewed, but actual refund behavior, the full role/RLS matrix across modules, cross-module transactions, and live persistence are not end-to-end tested. Remaining blockers: test the payment/refund lifecycle in a disposable clone; exercise every role and transaction workflow with test accounts; verify other modules’ deployed migration/RLS state; verify integrations/configuration and backup recovery; add browser/E2E coverage plus keyboard, screen-reader, responsive, and runtime checks. Pagination/performance limitations and incomplete team administration noted above remain. No Client-Side Portal work was started as part of this audit.

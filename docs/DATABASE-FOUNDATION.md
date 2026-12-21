@@ -1,32 +1,33 @@
-# Supabase foundation — local migrations only
+# Database foundation and verification status
 
-These migrations define a proposed UMR schema based on the supplied project requirements and UMR brochure. The project owner reports manually applying both migrations to an isolated development Supabase project; no production system was modified. This repository session has not independently connected to or inspected the live project. The SQL remains unverified for production use.
+`supabase/migrations/` is the repository's versioned schema history. Migrations through `0026_central_platform_settings.sql` are present; migration `0027_net_refunds_in_invoice_balances.sql` is a new additive view correction and has not been applied. The project owner reported applying `0025` (structured Community) and `0026` (central Settings); this audit has no direct database connection and cannot independently confirm migration history or deployed policies.
 
-## Files
+## Key sources of truth
 
-- `supabase/migrations/0001_core_schema.sql` — relational tables, foreign keys, useful indexes, timestamp fields, audit triggers, and the four package catalogue records copied from the brochure.
-- `supabase/migrations/0002_rls.sql` — Auth-user profile/member-role provisioning, role helper functions, row-level policies, and deliberately restricted browser grants.
-- `supabase/migrations/0003_provider_neutral_meeting_links.sql` — additive provider-neutral `session_meetings` read model, scoped authenticated read policy, and copy-forward of any existing Zoom meeting links. The project owner reported applying it successfully to the development project and confirmed RLS plus its SELECT policy.
+- `participants.participant_id`: canonical participant identity; one auth user may link to one active canonical participant.
+- `memberships`: effective-dated membership history, with package name/price snapshots preserved on financial records.
+- `participant_batch_assignments`: effective-dated assignment history; transfer should close an old assignment and create a new one, not overwrite historical rows.
+- `sessions` and `session_participants`: scheduled occurrence and roster snapshot.
+- `attendance` and `attendance_intervals`: attendance decision and separate presence evidence. Joining a meeting is not camera evidence.
+- `invoices`, `payments`, `refunds`: distinct invoice, confirmed transaction and refund records. `invoice_balances` is a read model; migration 0027 adds confirmed refunds back to open balance.
+- `community_messages` and `community_message_recipients`: message content and intended recipient/read-state rows. Individual messages must remain scoped by recipient RLS.
+- `platform_settings` plus version/schedule/activity tables: central settings records. Not every value is currently wired into operational modules.
 
-No participants, subscriptions, batches, sessions, attendance, payments, cashback runs, or payouts are seeded.
+## Security design
 
-## Security intent
+Supabase RLS is intended to be the authoritative data boundary. Server actions also validate current user roles. The built-in roles are member, facilitator, admin, finance and community_growth. Arbitrary custom roles are not supported. Direct table grants are restricted for sensitive data; security-definer functions must remain narrowly scoped, use a fixed search path, validate `auth.uid()` and enforce audience/role boundaries.
 
-- A newly created Auth user receives a `member` role only. The browser cannot grant itself facilitator, admin or finance roles.
-- Member reads are scoped to their own profile, attendance, sessions, payment, cashback and notification rows. Facilitators are scoped to their assigned batches/sessions. Finance and admin access is limited by table policies.
-- Attendance changes are limited to a session's assigned facilitator or admin and are written to `audit_logs` by a trigger. Financial data changes are audited.
-- Raw meeting-provider payloads, provider identity mappings, cashback calculation/payout writes and audit inserts are not granted to authenticated browser clients; these are reserved for trusted server/Edge Function execution.
-- The current historical schema uses Zoom-specific meeting, identity and webhook table names. Google Meet is the desired provider, but no Workspace integration is verified. Do not modify or rerun the already-applied migrations; use a reviewed additive migration after the discovery and security gates in `GOOGLE-MEET-INTEGRATION-PLAN.md`.
-- Cashback policy versions have no seeded rule or effective date. The brochure rule helper remains disconnected from database runs and payouts.
-- Records use UTC `timestamptz`; dates for monthly subscription periods are date values.
+## Required live verification
 
-## Before applying anywhere
+This workspace has no SQL client or connected Supabase credentials. The following checks remain blocked and must be run against a disposable copy of the target database before production certification:
 
-1. Create or identify an isolated development Supabase project. Do not point these migrations at the public website's database.
-2. Inspect its schema and policies first and compare for collisions. These migrations use `create table if not exists` for some objects but are not a substitute for review or a production merge plan.
-3. Install/use the Supabase CLI and run migrations against a local disposable Supabase instance; exercise member/facilitator/admin/finance RLS cases, signup provisioning, audit triggers, and maker-checker workflows.
-4. Review SQL behavior in PostgreSQL and tighten role-specific column grants before staging. Then configure Edge Functions and secrets separately.
+1. Confirm actual migration history and compare the deployed catalog against all migration files.
+2. Run duplicate participant/auth link and orphan/missing foreign-key reports; investigate, do not auto-delete.
+3. Verify membership, assignment, roster and session status consistency across effective dates and transfers.
+4. Reconcile payments, partial payments, refunds, invoice balances and receipts using transaction rows.
+5. Reproduce cashback calculations from a saved approved policy version and validate payout status separation.
+6. Attempt direct reads/writes as unauthenticated, member, facilitator (assigned and unassigned), finance, Community/Growth and admin. Include nested/RPC calls and private individual messages.
+7. Test concurrent schedule/publication and transaction paths; inspect indexes and query plans on representative data volume.
+8. Confirm backups/PITR and restore procedures with the Supabase project owner.
 
-## Verification status
-
-The project owner manually ran both migrations and reported `Success. No rows returned`; they also reported all 23 public tables have RLS enabled and the authenticated-context query returned the member role. Those checks do not establish a complete role/policy matrix or production readiness. The portal's role lookup in the embedded preview returned Supabase error `42501`, and sign-in has not been verified from a standalone local/staging URL. Repeat the full test matrix in a disposable environment before relying on the schema.
+Use approved backup, review and deployment procedures. Do not apply migration 0027 to production without balance verification on a disposable clone and an approved release window.

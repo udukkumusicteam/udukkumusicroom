@@ -4,6 +4,7 @@ import 'server-only';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import {umrDateKey} from '@/lib/format/dates';
 
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
 type Team = { client: NonNullable<Awaited<ReturnType<typeof createClient>>>; userId: string; roles: Set<string> };
@@ -128,7 +129,6 @@ export async function listCanonicalParticipants(search = ''): Promise<Result<Par
   if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%,participant_code.ilike.%${term}%`);
   const { data: participants, error } = await query;
   if (error) {
-    console.error('[participants:list] participant query failed', { code: error.code, message: error.message, hint: error.hint });
     return { ok: false, message: 'Participant records could not be loaded. Check migration 0006 and participant access policies.' };
   }
   const ids = (participants ?? []).map(row => row.participant_id);
@@ -139,7 +139,7 @@ export async function listCanonicalParticipants(search = ''): Promise<Result<Par
     team.data.client.from('participant_batch_assignments').select('participant_id,batch_id,starts_on,ends_on,batches(batch_id,name,facilitator_user_id)').in('participant_id', ids).order('starts_on', { ascending: false }),
   ]);
   if (memberships.error || assignments.error) return { ok: false, message: 'Membership or batch details could not be loaded. Check the migration and RLS policies.' };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = umrDateKey();
   const facilitatorIds = Array.from(new Set((assignments.data ?? []).map(row => { const b = Array.isArray(row.batches) ? row.batches[0] : row.batches; return b?.facilitator_user_id; }).filter((id): id is string => Boolean(id))));
   const facilitatorProfiles = facilitatorIds.length ? await team.data.client.from('team_facilitator_directory').select('user_id,full_name').in('user_id', facilitatorIds) : { data: [], error: null };
   const facilitatorNames = new Map((facilitatorProfiles.data ?? []).map(profile => [profile.user_id, profile.full_name]));
@@ -232,7 +232,7 @@ export async function createParticipantLead(input: NewParticipant, confirmPossib
   if (matches.length && !confirmPossibleDuplicate) return { ok: false, message: 'Possible existing participants were found. Review them before creating another record.', possibleDuplicates: matches };
   const { data, error } = await team.data.client.from('participants').insert({
     full_name: fullName, email, phone, whatsapp_number: whatsapp, city: clean(input.city),
-    registration_date: input.registration_date || new Date().toISOString().slice(0,10), registration_status: 'lead',
+    registration_date: input.registration_date || umrDateKey(), registration_status: 'lead',
     instrument_or_style: clean(input.instrument_or_style), experience_level: clean(input.experience_level), musical_goals: clean(input.musical_goals),
     returning_after_break: input.returning_after_break ?? null, practice_requirements: clean(input.practice_requirements),
     enquiry_details: clean(input.enquiry_details), registration_source: clean(input.registration_source), created_by: team.data.userId,
@@ -263,7 +263,7 @@ export async function prepareParticipantEnrollment(input: {
 }): Promise<Result<{ membership_id: string; invoice_id: string | null; already_exists: boolean }>> {
   const team = await getTeam(['admin']);
   if (!team.ok) return team;
-  if (!isUuid(input.participant_id) || !isUuid(input.package_id) || !isDate(input.starts_on) || input.starts_on>new Date().toISOString().slice(0,10) ||
+  if (!isUuid(input.participant_id) || !isUuid(input.package_id) || !isDate(input.starts_on) || input.starts_on>umrDateKey() ||
       (input.ends_on && !isDate(input.ends_on)) || (input.renews_on && !isDate(input.renews_on)) ||
       (input.ends_on && input.ends_on < input.starts_on) || (input.renews_on && input.renews_on < input.starts_on) ||
       (input.batch_id && !isUuid(input.batch_id))) return { ok: false, message: 'Check the participant, package, batch, and membership dates.' };
@@ -329,7 +329,7 @@ export async function completeParticipantOnboarding(participantId: string): Prom
   const { error } = await team.data.client.from('participants').update({ registration_status: 'active' }).eq('participant_id', participantId);
   if (error) return { ok: false, message: 'Activation was blocked because the participant no longer meets the requirements.' };
   await team.data.client.from('participant_activity').insert({ participant_id: participantId, action: 'participant_activated', actor_user_id: team.data.userId });
-  const today=new Date().toISOString().slice(0,10);
+  const today=umrDateKey();
   const { data: assignments } = await team.data.client.from('participant_batch_assignments').select('batch_id').eq('participant_id',participantId).lte('starts_on',today).or(`ends_on.is.null,ends_on.gte.${today}`);
   const batchIds=Array.from(new Set((assignments??[]).map(row=>row.batch_id)));
   let rosterSyncFailed=false;
@@ -367,7 +367,7 @@ export async function resumeParticipantMembership(membershipId: string): Promise
   const team = await getTeam(['admin']);
   if (!team.ok) return team;
   if (!isUuid(membershipId)) return { ok: false, message: 'Membership not found.' };
-  const { data, error } = await team.data.client.rpc('resume_participant_membership', { _membership_id:membershipId,_actual_resume:new Date().toISOString().slice(0,10) });
+  const { data, error } = await team.data.client.rpc('resume_participant_membership', { _membership_id:membershipId,_actual_resume:umrDateKey() });
   if (error) return { ok: false, message: 'Membership could not be resumed. Verify there is an open pause and the membership period has not ended.' };
   revalidatePath('/manage/participants');
   return { ok: true, data: { active:Boolean(data) } };

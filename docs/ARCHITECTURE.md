@@ -1,31 +1,34 @@
-# Architecture
+# Architecture and current verification boundary
 
-The repository contains a Next.js 15 App Router portal. The isolated development Supabase project is connected for authentication and selected member reads, but it is not a production deployment and has not passed a full authorization/RLS matrix.
+The portal is a Next.js 15 App Router application using Supabase Auth, Postgres, RLS, server actions and client components.
 
 ## Layers
 
-- `src/app/` owns routes and page composition. `/room/*` is the member portal; `/manage/*` is the team portal; `/login` and `/login/team` use Supabase Auth when environment configuration exists and expose clearly labelled UI-preview links otherwise.
-- `src/components/ui/`, `src/components/member/`, and `src/components/manage/` are the intended homes for extracted reusable UI and portal-specific blocks. Existing pages are being split into these smaller units as the feature implementation proceeds.
-- `src/lib/queries/` and server actions under route/domain folders are the approved data-access seams. Components must not import an administrative Supabase client directly.
-- `src/lib/format/` contains timezone/currency/date helpers; `src/lib/constants/` contains approved shared copy and package definitions; `src/types/` will contain generated database types after the schema is validated.
-- `supabase/migrations/` is the source of the current local schema/RLS draft. No cashback calculation or payout implementation is currently connected to the UI.
+- `src/app/` defines team/member/auth routes, server actions and the Zoom webhook route.
+- `src/components/manage/` contains Team Portal module interfaces; `src/components/member/` contains the existing member portal UI. This audit did not extend the client portal.
+- `src/lib/supabase/` creates request-scoped Supabase clients using the public anon key. Administrative operations use server-only code and server-side secrets where required.
+- `supabase/migrations/` contains the evolving relational schema, RLS policies and database procedures. Apply reviewed additive migrations; do not rerun historical migrations.
 
-## Current schema and meeting-provider status
+## Canonical data model
 
-Migrations `0001_core_schema.sql`, `0002_rls.sql`, and `0003_provider_neutral_meeting_links.sql` were manually applied to the isolated development Supabase project according to the project owner. The owner reported all original 23 tables have RLS enabled, the member-role SQL test returned `member`, and `session_meetings` has RLS plus the scoped SELECT policy. This is not a full authorization/RLS matrix or independent database audit. Migration 0003 adds provider-neutral meeting links and copies valid legacy links. Never edit or rerun historical migrations; apply reviewed additive migrations only after testing them against a disposable database.
+`public.participants.participant_id` is the canonical member identity. Memberships, effective-dated batch assignments, session rosters, attendance, invoices/payments, and community recipients should reference that ID and their owning entities. Legacy auth-user columns are retained for compatibility and must not become parallel sources of member identity.
 
-The member session query now reads provider-neutral meeting links. The old Zoom tables remain as legacy schema for rollback/data preservation. Google Meet is not integrated: there is no Google Workspace authorization, meeting creation, artifact ingestion, attendance verification, or camera-state verification. See `docs/GOOGLE-MEET-INTEGRATION-PLAN.md` for discovery gates and further implementation criteria.
+Financial amounts are integer paise. Membership package snapshots and invoice rows preserve historical amounts. Attendance evidence, facilitator verification, cashback approval state, payment confirmation and refund state are separate concepts and must remain distinct.
 
-## Member management and remaining preview boundary
+## Roles and security
 
-The Participants route now uses a Supabase-backed member manager (`src/components/manage/MembersManager.tsx`) with server actions for role-checked listing, administrator-only profile updates, and administrator-only email invitations. Invites use the Supabase Admin Auth API from the server with `SUPABASE_SERVICE_ROLE_KEY`; newly invited accounts receive the `member` role through the existing auth-user trigger. The service key is never sent to the browser. Invitation delivery still depends on Supabase Auth email/SMTP configuration.
+The built-in database roles are `member`, `facilitator`, `admin`, `finance`, and `community_growth`. Middleware gates protected route groups, but it is not a substitute for server-action authorization and Postgres RLS. The repository owner reported applying Community migration 0025 and Settings migration 0026; this environment did not connect to Supabase to inspect the deployed schema or execute role-denial tests. Custom module/action roles are not implemented.
 
-Other team modules still use browser-local storage (`src/lib/portal-demo-store.ts`) and are not operational, cross-device or verified records. Attendance notes are not attendance evidence; payment references do not confirm payment; community drafts are not published. Cashback remains read-only. Do not use preview data for attendance or financial decisions.
+Never expose `SUPABASE_SERVICE_ROLE_KEY`, webhook secrets, OAuth secrets, or gateway credentials in browser code, logs, URLs, or settings JSON. `.env.example` contains blank placeholders only.
 
-## Target production request path
+## Integrations
 
-Route/page → named portal component → `src/lib/queries/<domain>.ts` → Supabase server client/SQL RPC. Keep business decisions in reviewed database functions and immutable additive migrations, not React components. RLS is required in addition to server-side role checks. Untrusted webhook data must enter only through verified server/Edge Function handlers.
+The webhook endpoint is Zoom-specific and signature-verified. It does not establish Google Meet support. Google Meet OAuth, meeting-space management, attendance/camera evidence verification, payment gateway connectivity and outbound email-provider status are not verified. Do not claim these integrations are operational.
 
-## Navigation
+## Settings
 
-Member routes use responsive page/sidebar navigation with no fixed mobile bottom bar, as directed by the project owner. The team portal keeps its ten modules in a fixed rail; on narrow screens it becomes a slide-in navigation panel. Deep links should be represented by routes/search parameters, not transient-only modal state.
+Migration 0026 provides a role-scoped JSON settings store, version history, activity logs, and effective-date scheduling. Some saved settings remain informational/configuration records and are not yet read by the related operational modules. The Settings UI identifies this limitation. Package catalogue synchronization, custom role permissions, external integration controls, and several workflow preferences require future implementation before staff rely on those values operationally.
+
+## Audit status
+
+See `docs/UI-AUDIT.md` for completed checks, fixes, and release blockers. The latest local typecheck/lint/unit/build and route smoke checks passed, but database RLS, integrity, E2E, backup recovery, production environment and browser responsiveness have not been certified.
