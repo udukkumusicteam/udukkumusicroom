@@ -109,6 +109,16 @@ export async function generateSessions(input:{batch_id:string;start_date:string;
  if(rows.length){const {data:created,error}=await t.client.from('sessions').insert(rows).select('session_id,title,starts_at');if(error)return{ok:false,message:`Could not generate sessions: ${error.message}${error.code?` (code ${error.code})`:''}`};for(const row of created??[]){await t.client.rpc('sync_session_participant_roster',{_session_id:row.session_id});await t.client.rpc('notify_session_participants',{_session_id:row.session_id,_event_type:'scheduled',_title:'New practice session scheduled',_body:`${row.title} is scheduled for ${new Date(row.starts_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}.`});}}
  revalidatePath('/manage/sessions');revalidatePath('/manage/attendance');return{ok:true,data:{created:rows.length,skipped}};
 }
+export async function deleteSession(sessionId:string):Promise<Result<{deleted:true}>>{
+ const t=await team(true);if('error'in t)return{ok:false,message:t.error??'You do not have permission to delete sessions.'};
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId))return{ok:false,message:'Session not found.'};
+ const {data,error}=await t.client.rpc('delete_session_and_related_records',{_session_id:sessionId});
+ if(error)return{ok:false,message:`Session could not be deleted: ${error.message}${error.code?` (code ${error.code})`:''}`};
+ if(!data)return{ok:false,message:'Session was already deleted or could not be found.'};
+ revalidatePath('/manage/sessions');revalidatePath('/manage/attendance');revalidatePath('/room/sessions');revalidatePath('/room/batch');
+ return{ok:true,data:{deleted:true}};
+}
+
 export async function changeSession(input:{session_id:string;action:'cancel'|'reschedule';reason:string;starts_at?:string;ends_at?:string}):Promise<Result<{id?:string}>>{
  const t=await team(true);if('error'in t)return{ok:false,message:t.error??'You do not have permission to manage sessions.'};if(!input.reason.trim())return{ok:false,message:'A reason is required.'};
  const {data:s}=await t.client.from('sessions').select('session_id,batch_id,title,starts_at,ends_at,facilitator_user_id,status').eq('session_id',input.session_id).single();if(!s)return{ok:false,message:'Session not found.'};
