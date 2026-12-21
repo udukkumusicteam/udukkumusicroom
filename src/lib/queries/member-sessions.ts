@@ -21,6 +21,7 @@ export type AttendanceInterval = {
 };
 export type AttendanceSummary = {
   status: 'pending' | 'valid' | 'invalid' | 'absent' | 'disputed' | 'present' | 'late' | 'left_early' | 'pending_verification' | 'excused';
+  verification_status: 'not_verified' | 'pending_verification' | 'verified' | 'needs_review' | 'rejected';
   presence_seconds: number | null;
   verified_video_seconds: number | null;
   facilitator_note: string | null;
@@ -94,11 +95,6 @@ export async function getMemberSessionJoinUrl(sessionId: string): Promise<QueryR
   if (sessionLinkError) return { status: 'error', message: 'Meeting details could not be loaded.' };
   if (typeof sessionLink?.join_url === 'string') return { status: 'ready', data: sessionLink.join_url };
 
-  const { data: memberLink, error: memberLinkError } = await client.from('member_meeting_links')
-    .select('join_url').eq('user_id', auth.user.id).eq('provider', 'google_meet').maybeSingle();
-  if (memberLinkError) return { status: 'error', message: 'Meeting details could not be loaded.' };
-  if (typeof memberLink?.join_url === 'string') return { status: 'ready', data: memberLink.join_url };
-
   const { data, error } = await client.from('session_meetings').select('join_url').eq('session_id', sessionId).maybeSingle();
   if (error) return { status: 'error', message: 'Meeting details could not be loaded.' };
   return { status: 'ready', data: typeof data?.join_url === 'string' ? data.join_url : null };
@@ -121,10 +117,10 @@ export async function getMemberSessionDetail(sessionId: string): Promise<QueryRe
   if(sessionError)return{status:'error',message:'Session details could not be loaded.'};if(!sessionData)return{status:'ready',data:null};
   const {data:meetingData,error:meetingError}=await client.from('session_meetings').select('join_url').eq('session_id',sessionId).maybeSingle();
   if(meetingError)return{status:'error',message:'Meeting link could not be loaded.'};
-  const attendanceResult=await client.from('attendance').select('attendance_id,attendance_detail_status,presence_seconds,verified_video_seconds,facilitator_note,correction_reason').eq('session_id',sessionId).eq('participant_id',participant.id).maybeSingle();
+  const attendanceResult=await client.from('attendance').select('attendance_id,attendance_detail_status,verification_status,presence_seconds,verified_video_seconds').eq('session_id',sessionId).eq('participant_id',participant.id).maybeSingle();
   if(attendanceResult.error)return{status:'error',message:'Attendance evidence could not be loaded.'};
   const intervalResult=attendanceResult.data?await client.from('attendance_intervals').select('interval_id,joined_at,left_at,source,verified').eq('attendance_id',attendanceResult.data.attendance_id).order('joined_at'):{data:[],error:null};
   if(intervalResult.error)return{status:'error',message:'Attendance evidence could not be loaded.'};
-  const attendance=attendanceResult.data?{status:attendanceResult.data.attendance_detail_status,presence_seconds:attendanceResult.data.presence_seconds,verified_video_seconds:attendanceResult.data.verified_video_seconds,facilitator_note:attendanceResult.data.facilitator_note,correction_reason:attendanceResult.data.correction_reason}:null;
+  const attendance=attendanceResult.data?{status:attendanceResult.data.attendance_detail_status,verification_status:attendanceResult.data.verification_status,presence_seconds:attendanceResult.data.presence_seconds,verified_video_seconds:attendanceResult.data.verified_video_seconds,facilitator_note:null,correction_reason:null}:null;
   return{status:'ready',data:{session:sessionData as MemberSession,attendance:attendance as AttendanceSummary,intervals:(intervalResult.data??[]) as AttendanceInterval[],meetingUrl:meetingData?.join_url??null}};
 }

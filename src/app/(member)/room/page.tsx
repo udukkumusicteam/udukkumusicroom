@@ -11,43 +11,40 @@ import { MemberPaymentsPanel } from '@/components/member/MemberPaymentsPanel';
 import { MemberCommunityFeed } from '@/components/member/CommunityFeed';
 import { getMyCommunityUnreadCount } from '@/app/(manage)/manage/community/actions';
 import { MemberPasswordSettings } from '@/components/member/MemberPasswordSettings';
-import { NextSessionHero } from '@/components/member/NextSessionHero';
+import { MemberHomeOverview } from '@/components/member/MemberHomeOverview';
+import { MemberProfilePanel } from '@/components/member/MemberProfilePanel';
+import { MemberProgressPanel } from '@/components/member/MemberProgressPanel';
+import { MemberNotificationMenu } from '@/components/member/MemberNotificationMenu';
+import { MemberSupportPanel } from '@/components/member/MemberSupportPanel';
 import { signOutFromPortal } from '@/lib/queries/auth';
 import { formatUmrDate } from '@/lib/format/dates';
 import {
-  Activity, ArrowRight, Bell, CalendarDays, ChevronDown, CircleHelp,
-  Headphones, Home, LogOut, Menu, Music2, Settings2, Sparkles,
-  Users, WalletCards, CreditCard, X,
+  Activity, ArrowRight, CalendarDays, ChevronDown, CircleHelp,
+  Home, LogOut, Menu, Settings2,
+  Users, WalletCards, CreditCard,
 } from 'lucide-react';
 
 type NavItem = { label: string; icon: typeof Home };
 const navItems: NavItem[] = [
-  { label: 'Home', icon: Home }, { label: 'My Progress', icon: Activity },
-  { label: 'My Sessions', icon: CalendarDays }, { label: 'My Batch', icon: Users }, { label: 'Payments', icon: CreditCard }, { label: 'Rewards', icon: WalletCards },
-  { label: 'Community', icon: Users }, { label: 'Profile', icon: Settings2 },
+  { label: 'Home', icon: Home }, { label: 'My Batch', icon: Users },
+  { label: 'My Sessions', icon: CalendarDays }, { label: 'My Progress', icon: Activity },
+  { label: 'Community', icon: Users }, { label: 'My Rewards', icon: WalletCards },
+  { label: 'My Payments', icon: CreditCard }, { label: 'My Profile', icon: Settings2 },
+  { label: 'Help & Support', icon: CircleHelp },
 ];
 const memberPaths: Record<string, string> = {
-  Home: '/room', 'My Progress': '/room/progress', 'My Sessions': '/room/sessions', 'My Batch': '/room/batch', Payments: '/room/payments',
-  Rewards: '/room/rewards', Community: '/room/community', Profile: '/room/profile',
+  Home: '/room', 'My Batch': '/room/batch', 'My Sessions': '/room/sessions', 'My Progress': '/room/progress',
+  Community: '/room/community', 'My Rewards': '/room/rewards', 'My Payments': '/room/payments', 'My Profile': '/room/profile', 'Help & Support': '/room/help',
 };
-
-function EmptyNotice({ children }: { children: React.ReactNode }) {
-  return <div className="empty-notice"><span className="empty-icon"><Music2 size={18} /></span><p>{children}</p></div>;
-}
 
 function PageIntro({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
   return <div className="page-intro"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>;
 }
 
-function ContentPage({ active, notify, navigate, onUnread }: { active: string; notify: (message: string) => void; navigate: (page: string) => void; onUnread:(count:number)=>void }) {
+function ContentPage({ active, navigate, onUnread }: { active: string; navigate: (page: string) => void; onUnread:(count:number)=>void }) {
   if (active === 'My Progress') return <>
-    <PageIntro eyebrow="YOUR MUSICAL JOURNEY" title="My progress" description="A place to notice the practice you make time for, at your own pace." />
-    <div className="inner-grid">
-      <section className="card wide-card"><div className="card-top"><div><div className="section-kicker">ATTENDANCE</div><h2>Your practice calendar</h2></div></div><EmptyNotice>Your attendance history will appear here. Streaks count verified attendance on your scheduled days only.</EmptyNotice></section>
-      <section className="card"><div className="section-kicker">YOUR STREAKS</div><h2>Consistency, one session at a time</h2><EmptyNotice>Your current and longest streaks will appear here.</EmptyNotice></section>
-      <section className="card"><div className="section-kicker">YOUR PRACTICE</div><h2>Personal goals</h2><p className="body-copy">Set your own musical intentions and work at your own pace.</p><button className="secondary-button" onClick={() => notify('Personal goals can be managed from your profile.')}>Manage personal goals <ArrowRight size={15} /></button></section>
-      <section className="card wide-card"><div className="section-kicker">YOUR OWN MUSICAL GOALS</div><h2>What would you like to make time for?</h2><p className="body-copy">Bring any instrument or style to the Music Room and work at your own pace.</p><button className="secondary-button" onClick={() => navigate('Profile')}>Manage musical goals <ArrowRight size={15} /></button></section>
-    </div>
+    <PageIntro eyebrow="YOUR MUSICAL JOURNEY" title="My progress" description="A gentle summary of verified participation, with no invented practice scores." />
+    <MemberProgressPanel />
   </>;
 
   if (active === 'My Sessions') return <>
@@ -60,15 +57,14 @@ function ContentPage({ active, notify, navigate, onUnread }: { active: string; n
     <MyBatchPanel />
   </>;
 
-  if (active === 'Payments') return <>
+  if (active === 'My Payments') return <>
     <PageIntro eyebrow="MEMBERSHIP & PAYMENTS" title="Payments" description="Your membership invoices, confirmed payments and receipts." />
     <MemberPaymentsPanel />
   </>;
 
-  if (active === 'Rewards') return <>
+  if (active === 'My Rewards') return <>
     <PageIntro eyebrow="YOUR CASHBACK RECORD" title="Rewards" description="See your own provisional calculation, review status and confirmed payouts." />
     <MemberCashbackPanel />
-    <section className="card section-card"><div className="section-kicker">REFERRALS</div><h2>Referral details</h2><p className="body-copy">Eligibility and reward status are confirmed by the Udukku team.</p><EmptyNotice>No referral details are available yet.</EmptyNotice></section>
   </>;
 
   if (active === 'Community') return <>
@@ -76,30 +72,27 @@ function ContentPage({ active, notify, navigate, onUnread }: { active: string; n
     <MemberCommunityFeed onUnread={onUnread}/>
   </>;
 
-  if (active === 'Profile') return <>
-    <PageIntro eyebrow="YOUR DETAILS" title="Profile" description="Your personal and membership information." />
+  if (active === 'Help & Support') return <>
+    <PageIntro eyebrow="WE’RE HERE FOR YOU" title="Help & Support" description="Find the right next step for membership, schedule, sessions, payments or account access." />
     <div className="inner-grid">
-      <section className="card"><div className="section-kicker">PERSONAL DETAILS</div><h2>Your profile</h2><EmptyNotice>Your personal details will appear here.</EmptyNotice></section>
-      <section className="card"><div className="section-kicker">MUSIC & PRACTICE</div><h2>Your musical journey</h2><EmptyNotice>Your instrument, style and practice goals will appear here.</EmptyNotice></section>
-      <section className="card"><div className="section-kicker">MEMBERSHIP</div><h2>Your Music Room details</h2><EmptyNotice>Your package, subscription dates, batch and facilitator will appear here.</EmptyNotice></section>
-      <section className="card"><div className="section-kicker">ACCOUNT SECURITY</div><h2>Change your password</h2><p className="body-copy">Choose a new password for this member account.</p><MemberPasswordSettings /></section><section className="card"><div className="section-kicker">ACCOUNT & PAYMENTS</div><h2>Account settings</h2><EmptyNotice>Your payment details and notification preferences will appear here.</EmptyNotice></section>
+      <section className="card"><div className="section-kicker">BATCH & SCHEDULE</div><h2>Need a different schedule?</h2><p className="body-copy">Submit a batch change request. The team reviews it; your current assignment stays unchanged until approved.</p><button className="secondary-button" onClick={() => navigate('My Batch')}>Open My Batch <ArrowRight size={15}/></button></section>
+      <section className="card"><div className="section-kicker">PAYMENTS</div><h2>Invoice or payment question?</h2><p className="body-copy">View invoices, submit proof where available, or send a query through the payment workflow.</p><button className="secondary-button" onClick={() => navigate('My Payments')}>Open My Payments <ArrowRight size={15}/></button></section>
+      <section className="card"><div className="section-kicker">SESSIONS</div><h2>Need help joining?</h2><p className="body-copy">Check your session schedule and any meeting link provided by the team.</p><button className="secondary-button" onClick={() => navigate('My Sessions')}>Open My Sessions <ArrowRight size={15}/></button></section>
+      <section className="card"><div className="section-kicker">COMMUNITY</div><h2>Ask about an update</h2><p className="body-copy">Open the update and use private replies when the message allows them.</p><button className="secondary-button" onClick={() => navigate('Community')}>Open Community <ArrowRight size={15}/></button></section>
     </div>
+    <section className="card section-card"><div className="section-kicker">QUICK ANSWERS</div><h2>Frequently asked questions</h2><div className="member-faq"><details><summary>When will my attendance update?</summary><p>Attendance appears in your progress after the team verifies the record. Pending records are not counted as attended or missed.</p></details><details><summary>Can I change my batch myself?</summary><p>No. Submit a request from My Batch. Your current assignment stays in place until an authorised team member reviews and approves a transfer.</p></details><details><summary>Can I pay through this portal?</summary><p>No payment gateway is connected here. You can view invoices and submit payment proof where available; a payment is not counted as received until Finance confirms it.</p></details><details><summary>Where is my session meeting link?</summary><p>A link appears only when the team has added it to your assigned session. Join controls are available during the scheduled session window.</p></details></div></section>
+    <MemberSupportPanel />
+  </>;
+
+  if (active === 'My Profile') return <>
+    <PageIntro eyebrow="YOUR DETAILS" title="Profile" description="Your personal and membership information." />
+    <MemberProfilePanel />
+    <section className="card section-card"><div className="section-kicker">ACCOUNT SECURITY</div><h2>Change your password</h2><p className="body-copy">Choose a new password for this member account.</p><MemberPasswordSettings /></section>
   </>;
 
   return <>
-    <section className="welcome-row">
-      <div><div className="eyebrow">UDUKKU MUSIC ROOM</div><h1>The room is open.<br className="mobile-break" /> Your <em>riyaz</em> is waiting.</h1><p className="welcome-sub">You didn’t stop loving music. You just stopped having a place for it.</p></div>
-      <div className="welcome-avatar"><span className="avatar"><Music2 size={19} /></span><div><span className="muted-small">MEMBER SPACE</span><strong>Your Music Room</strong></div><Sparkles className="sparkle" size={19} /></div>
-    </section>
-    <div className="dashboard-grid">
-      <section className="card streak-card"><div className="card-top"><div><div className="section-kicker">YOUR RHYTHM</div><h2>Practice streak</h2></div><div className="streak-flame">✳</div></div><div className="empty-metric">— <span>sessions</span></div><EmptyNotice>Your streak will appear here. Unscheduled days are never counted as missed sessions.</EmptyNotice><button className="text-link" onClick={() => navigate('My Progress')}>Attendance details <ArrowRight size={15} /></button></section>
-      <section className="card attendance-card"><div className="card-top"><div><div className="section-kicker">SHOWING UP</div><h2>Monthly attendance</h2></div><CalendarDays size={20} className="section-icon" /></div><div className="empty-stat">No attendance records yet</div></section>
-      <NextSessionHero />
-      <section className="card time-card"><div className="card-top"><div><div className="section-kicker">TIME IN THE ROOM</div><h2>Your practice time</h2></div><div className="headphone-icon"><Headphones size={20} /></div></div><div className="empty-stat">Your practice time will appear here</div><div className="time-divider" /><div className="time-footer"><div><span>This month</span><strong>—</strong></div><div><span>Historical total</span><strong>—</strong></div></div><p className="card-footnote">Time is based on your verified session attendance.</p></section>
-      <section className="card reward-card"><div className="reward-decoration"><span>✳</span><span>✳</span></div><div className="section-kicker">YOUR REWARDS</div><h2>Consistency matters.</h2><p>Your rewards details will appear here once confirmed.</p><button className="text-link" onClick={() => navigate('Rewards')}>View rewards status <ArrowRight size={15} /></button></section>
-      <section className="quote-card"><div className="quote-mark">“</div><blockquote>The room is open.<br />Your riyaz is waiting.</blockquote><div className="quote-bottom"><span>UDUKKU MUSIC ROOM</span><Music2 size={18} /></div><div className="quote-wave">∿ ∿ ∿</div></section>
-    </div>
-    <section className="card section-card"><MemberCommunityFeed latestOnly onUnread={onUnread}/></section>
+    <MemberHomeOverview today={new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeZone:'Asia/Kolkata'}).format(new Date())}/>
+    <section className="card section-card"><div className="section-kicker">LATEST UPDATES</div><MemberCommunityFeed latestOnly onUnread={onUnread}/></section>
   </>;
 }
 
@@ -109,11 +102,9 @@ export default function HomePage() {
   const sessionDetailId = pathname.match(/^\/room\/sessions\/([^/]+)\/?$/)?.[1] ?? null;
   const active = navItems.find(({ label }) => memberPaths[label] === pathname)?.label ?? (sessionDetailId ? 'My Sessions' : 'Home');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [toast, setToast] = useState('');
   const [today, setToday] = useState('');
   const [communityUnread,setCommunityUnread]=useState(0);
   useEffect(() => { setToday(formatUmrDate(new Date())); void getMyCommunityUnreadCount().then(setCommunityUnread); }, []);
-  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800); };
   const selectPage = (label: string) => { router.push(memberPaths[label] ?? '/room'); setMenuOpen(false); };
   const signOut = async () => { await signOutFromPortal(); router.push('/login'); };
 
@@ -125,7 +116,7 @@ export default function HomePage() {
         <nav className="side-nav" aria-label="Member navigation">
           {navItems.map(({ label, icon: Icon }) => <button key={label} onClick={() => selectPage(label)} className={`nav-link ${active === label ? 'active' : ''}`} aria-current={active === label ? 'page' : undefined}><Icon size={19} strokeWidth={1.8} /><span>{label}</span>{label==='Community'&&communityUnread>0&&<b className="community-nav-count" aria-label={`${communityUnread} unread community messages`}>{communityUnread>99?'99+':communityUnread}</b>}{active === label && <span className="nav-dot" />}</button>)}
         </nav>
-        <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18} /></div><strong>Need a hand?</strong><p>We’re here to help you find your way.</p><button onClick={() => notify('Please contact the Udukku team for support.')}>Get in touch <ArrowRight size={14} /></button></div><button className="logout" onClick={() => { void signOut(); }}><LogOut size={17} /> Sign out</button></div>
+        <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18} /></div><strong>Need a hand?</strong><p>We’re here to help you find your way.</p><button onClick={() => selectPage('Help & Support')}>Get in touch <ArrowRight size={14} /></button></div><button className="logout" onClick={() => { void signOut(); }}><LogOut size={17} /> Sign out</button></div>
       </aside>
 
       {menuOpen && <button aria-label="Close menu" className="mobile-scrim" onClick={() => setMenuOpen(false)} />}
@@ -133,16 +124,15 @@ export default function HomePage() {
         <header className="topbar">
           <button className="mobile-menu icon-button" aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
           <div className="crumb">Member space <span>/</span> <b>{active}</b></div>
-          <div className="top-actions"><button className="icon-button notification" aria-label="Notifications" onClick={() => notify('You have no new notifications.')}><Bell size={19} /></button><button className="user-menu" onClick={() => selectPage('Profile')}><span className="avatar small"><Users size={15} /></span><span className="user-label">My profile</span><ChevronDown size={15} /></button></div>
+          <div className="top-actions"><MemberNotificationMenu/><button className="user-menu" onClick={() => selectPage('My Profile')}><span className="avatar small"><Users size={15} /></span><span className="user-label">My profile</span><ChevronDown size={15} /></button></div>
         </header>
 
         <div className="content-wrap">
           {active === 'Home' && <div className="date-line">{today}</div>}
-          {sessionDetailId ? <MemberSessionDetail sessionId={sessionDetailId} /> : <ContentPage active={active} notify={notify} navigate={selectPage} onUnread={setCommunityUnread} />}
+          {sessionDetailId ? <MemberSessionDetail sessionId={sessionDetailId} /> : <ContentPage active={active} navigate={selectPage} onUnread={setCommunityUnread} />}
           <footer className="page-footer"><span>Made for the music in you.</span><span>UDUKKU MUSIC ROOM <i>·</i> YOUR MUSIC ROOM</span></footer>
         </div>
       </section>
-      {toast && <div className="toast" role="status">{toast} <button aria-label="Dismiss" onClick={() => setToast('')}><X size={14} /></button></div>}
     </main>
   );
 }

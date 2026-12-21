@@ -3,7 +3,7 @@ import ManagePage from '../page';
 
 const allowedSections = new Set([
   'participants', 'attendance', 'batches', 'sessions', 'cashback',
-  'payments', 'community', 'settings',
+  'payments', 'community', 'support', 'settings',
 ]);
 
 export default async function ManageSectionRoute({ params }: { params: Promise<{ section: string[] }> }) {

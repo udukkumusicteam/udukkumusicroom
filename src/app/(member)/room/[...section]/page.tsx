@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import MemberPage from '../page';
 
-const allowedSections = new Set(['progress', 'sessions', 'rewards', 'community', 'profile']);
+const allowedSections = new Set(['batch', 'progress', 'sessions', 'rewards', 'payments', 'community', 'profile', 'help']);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export default async function MemberSectionRoute({ params }: { params: Promise<{ section: string[] }> }) {
