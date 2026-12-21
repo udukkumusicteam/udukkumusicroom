@@ -87,3 +87,109 @@
 @media(max-width:640px){.sessions-overlay{align-items:flex-start;padding:10px}.sessions-form.batch-form{width:100%;max-height:calc(100dvh - 20px);gap:11px;padding:16px}.sessions-form.batch-form>.batches-time-fields{grid-template-columns:minmax(0,1fr)}.sessions-form.batch-form>.batch-package-field{grid-template-columns:repeat(2,minmax(0,1fr))}.sessions-form.batch-form>.batches-days{gap:10px 12px}}
 .lead-invite-option{grid-column:1/-1;display:flex!important;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid #eee3d2;border-radius:9px;background:#fffaf0;color:#53616a;font-size:12px!important;font-weight:600!important;line-height:1.4}.lead-invite-option input{width:17px;height:17px;min-height:0;flex:none;accent-color:var(--brown)}
 .signup-approval-panel{display:grid;gap:10px}.signup-approval-panel .card-top{align-items:flex-start}.signup-approval-panel h2{display:flex;align-items:center;gap:8px}.signup-approval-count{display:inline-grid;place-items:center;min-width:23px;height:23px;padding:0 6px;border-radius:50%;background:#fff0d6;color:#805713;font-size:11px}.signup-approval-panel .body-copy{margin:5px 0 0;font-size:12px}.signup-approval-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #eee8dc;border-radius:10px;background:#fff}.signup-approval-row>div:first-child{display:grid;gap:4px;min-width:0}.signup-approval-row strong{color:var(--brown);font-size:13px}.signup-approval-row span,.signup-approval-row small{color:#65717a;font-size:11px;overflow-wrap:anywhere}.signup-approval-row>div:last-child{display:flex;flex-wrap:wrap;gap:7px;flex:none}.signup-approval-row button{min-height:34px;margin:0}.member-password-form{display:grid;gap:8px;margin-top:12px}.member-password-form label{color:#53616a;font-size:12px;font-weight:700}.member-password-form input{min-width:0;min-height:40px;padding:8px 10px;border:1px solid #e6ded1;border-radius:8px;background:#fff;color:var(--azure);font:inherit}.member-password-form .secondary-button{justify-self:start;margin-top:4px}.member-password-form .login-message{margin:0}@media(max-width:650px){.signup-approval-row{align-items:flex-start;flex-direction:column}.signup-approval-row>div:last-child{width:100%}}
+
+/* Finance consoles: resilient wrapping and readable compact layouts. */
+.cashback-console,.payments-console{display:grid;gap:16px;min-width:0;width:100%}
+.cashback-console *,.payments-console *{min-width:0}
+.cashback-head,.payment-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;min-width:0}
+.cashback-head>div,.payment-head>div:first-child{flex:1;min-width:0}
+.cashback-head h1,.payment-head h1{margin:6px 0;color:var(--brown);font-size:clamp(24px,3vw,32px);line-height:1.2;overflow-wrap:anywhere}
+.cashback-head p,.payment-head p{max-width:760px;margin:0;color:#647078;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.cashback-head>button,.payment-head>div:last-child{flex:none}
+.cashback-policy-banner{display:flex;align-items:flex-start;gap:12px;padding:15px;border:1px solid #eadfca;border-radius:12px;background:#fff9ec;color:#53616a}
+.cashback-policy-banner>svg{flex:none;color:#785331}
+.cashback-policy-banner>div{flex:1;min-width:0}
+.cashback-policy-banner strong,.cashback-policy-banner p,.cashback-policy-banner small{overflow-wrap:anywhere}
+.cashback-policy-banner p{margin:6px 0;color:#53616a;font-size:12px;line-height:1.5}
+.cashback-policy-banner small{display:block;color:#786b58;font-size:11px;line-height:1.5}
+.cashback-rules-editor,.cashback-policy-approve{display:grid;gap:11px;min-width:0;padding:15px;border:1px solid #eee4d3;border-radius:12px;background:#fffdf8}
+.cashback-rules-editor summary{cursor:pointer;font-weight:700;color:var(--brown);overflow-wrap:anywhere}
+.cashback-rules-editor p,.cashback-policy-approve p{margin:0;color:#647078;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.cashback-rules-editor textarea{width:100%;max-width:100%;min-height:180px;resize:vertical;white-space:pre;overflow:auto;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+.cashback-policy-approve{grid-template-columns:minmax(0,1.3fr) minmax(200px,.7fr) auto;align-items:end}
+.cashback-policy-approve>div,.cashback-policy-approve label{min-width:0}
+.cashback-policy-approve label{display:grid;gap:6px;color:#53616a;font-size:12px;font-weight:700}
+.cashback-policy-approve input,.cashback-toolbar input,.cashback-filters input,.cashback-filters select{max-width:100%;min-width:0;min-height:38px;padding:7px 10px;border:1px solid #e9e1d5;border-radius:8px;background:#fff;color:#34464e;font:inherit;font-size:12px}
+.cashback-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px;min-width:0}
+.cashback-metrics article{display:grid;align-content:start;gap:8px;min-width:0;min-height:76px;padding:13px;border:1px solid #eee8dc;border-radius:11px;background:#fffdf8}
+.cashback-metrics span{color:#647078;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.cashback-metrics strong{color:var(--brown);font-size:clamp(17px,2vw,23px);line-height:1.25;overflow-wrap:anywhere;word-break:break-word}
+.cashback-toolbar,.cashback-filters{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;min-width:0}
+.cashback-toolbar{justify-content:space-between}
+.cashback-toolbar label{display:grid;gap:5px;min-width:min(100%,190px);color:#53616a;font-size:11px;font-weight:700}
+.cashback-filters{align-items:center}
+.cashback-filters>label{display:flex;align-items:center;gap:8px;flex:1 1 260px;min-width:0;padding:0 9px;border:1px solid #e9e1d5;border-radius:8px;background:white;color:#647078}
+.cashback-filters>label input{flex:1;border:0;outline:0}
+.cashback-filters select{flex:0 1 220px}
+.cashback-table-scroll{width:100%;max-width:100%;overflow:auto;overscroll-behavior-inline:contain;border:1px solid #eee8dc;border-radius:11px;background:#fffdf8}
+.cashback-table{width:100%;min-width:1120px;border-collapse:collapse;table-layout:auto}
+.cashback-table th,.cashback-table td{padding:11px 10px;border-bottom:1px solid #eee8dc;text-align:left;vertical-align:top;font-size:11px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.cashback-table th{background:#faf5eb;color:#65717a;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.cashback-table td strong{display:block;color:#34464e;line-height:1.4;overflow-wrap:anywhere}
+.cashback-table td small{display:block;margin-top:4px;color:#65717a;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+.cashback-table .sessions-status,.payment-table .payment-status{width:fit-content;max-width:100%;white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+.cashback-reason{max-width:260px;color:#8b472e!important}
+.cashback-actions{min-width:180px}
+.cashback-actions button{display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-height:30px;margin:2px;padding:5px 8px;border:1px solid #e6ded1;border-radius:7px;background:#fffaf0;color:#76503a;font:inherit;font-size:10px;font-weight:700;line-height:1.25;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.cashback-actions button:disabled{opacity:.55;cursor:not-allowed}
+.cashback-empty{padding:20px!important;text-align:center!important;color:#65717a!important;line-height:1.5!important}
+.cashback-footnote{display:flex;align-items:flex-start;gap:8px;margin:0;color:#65717a;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.cashback-footnote svg{flex:none;margin-top:2px}
+.payment-head>div:last-child{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;max-width:100%}
+.payment-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.payment-metrics article{min-width:0}
+.payment-metrics span,.payment-metrics b{overflow-wrap:anywhere;word-break:break-word;line-height:1.35}
+.payment-tabs{max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scrollbar-width:thin}
+.payment-tabs button{flex:none;white-space:nowrap}
+.payment-toolbar{align-items:center;min-width:0}
+.payment-toolbar label{min-width:0}
+.payment-table-wrap{max-width:100%;min-width:0;overflow:auto;overscroll-behavior-inline:contain}
+.payment-table{min-width:1120px;table-layout:auto}
+.payment-table th,.payment-table td{white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.45}
+.payment-table td{min-width:76px}
+.payment-table td small{overflow-wrap:anywhere;word-break:break-word}
+.payment-table td[data-label="Actions"],.payment-table td[data-label="Proof / actions"]{min-width:185px}
+.payment-table td[data-label="Actions"] button,.payment-table td[data-label="Proof / actions"] button{max-width:100%;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+.payment-transaction-list>button{min-width:0;flex-wrap:wrap}
+.payment-transaction-list>button span{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.payment-transaction-list>button small,.payment-transaction-list>button strong,.payment-transaction-list>button i{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.payment-refund-list article{align-items:flex-start;min-width:0}
+.payment-refund-list article>div{min-width:0;max-width:100%}
+.payment-refund-list article b,.payment-refund-list article small,.payment-refund-list article p{overflow-wrap:anywhere;word-break:break-word;line-height:1.45}
+.payment-refund-list article>div:last-child{max-width:100%;flex-wrap:wrap}
+.payment-detail dl{grid-template-columns:minmax(100px,.7fr) minmax(0,1.3fr)}
+.payment-detail dt,.payment-detail dd{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:900px){.cashback-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.cashback-policy-approve{grid-template-columns:1fr 1fr}.cashback-policy-approve>button{grid-column:1/-1;justify-self:start}.payment-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.payment-head{flex-wrap:wrap}.payment-head>div:last-child{justify-content:flex-start}}
+@media(max-width:680px){
+ .cashback-head,.payment-head{flex-direction:column;align-items:stretch;gap:12px}
+ .cashback-head>button{align-self:flex-start}
+ .cashback-policy-approve{grid-template-columns:1fr}
+ .cashback-policy-approve>button{grid-column:auto;justify-self:stretch}
+ .cashback-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .cashback-metrics article{padding:10px;min-height:70px}
+ .cashback-toolbar{align-items:stretch}
+ .cashback-toolbar label,.cashback-toolbar>button,.cashback-filters select{width:100%;flex:1 1 100%}
+ .payment-head>div:last-child{width:100%;justify-content:flex-start}
+ .payment-head>div:last-child button{flex:1 1 auto}
+ .payment-toolbar{align-items:stretch;flex-wrap:wrap}
+ .payment-toolbar label,.payment-toolbar>button{width:100%;max-width:none;flex:1 1 100%}
+ .cashback-table-scroll,.payment-table-wrap{overflow:visible;border:0;background:transparent}
+ .cashback-table,.payment-table{display:block;width:100%;min-width:0;border:0}
+ .cashback-table thead,.payment-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ .cashback-table tbody,.payment-table tbody{display:grid;gap:10px;width:100%}
+ .cashback-table tr,.payment-table tr{display:block;width:100%;padding:4px 11px;border:1px solid #eee8dc;border-radius:11px;background:#fffdf8;box-shadow:0 2px 8px #08203208}
+ .cashback-table td,.payment-table td{display:grid;grid-template-columns:minmax(92px,.38fr) minmax(0,1fr);align-items:start;gap:9px;width:100%;min-width:0;padding:9px 0;border-bottom:1px solid #f0ece4;text-align:left;font-size:11px}
+ .cashback-table td::before,.payment-table td::before{content:attr(data-label);color:#65717a;font-size:10px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+ .cashback-table td:last-child,.payment-table td:last-child{border-bottom:0}
+ .cashback-table td[colspan],.payment-table td[colspan]{display:block;text-align:center}
+ .cashback-table td[colspan]::before,.payment-table td[colspan]::before{content:none}
+ .cashback-actions{min-width:0}
+ .cashback-actions button{min-height:34px;font-size:11px}
+ .payment-table td[data-label="Actions"],.payment-table td[data-label="Proof / actions"]{min-width:0}
+ .payment-table td[data-label="Actions"] button,.payment-table td[data-label="Proof / actions"] button{margin:2px}
+ .payment-refund-list article{padding:12px}
+ .payment-refund-list article>div:last-child{width:100%}
+ .payment-refund-list article>div:last-child button{flex:1 1 130px}
+ .payment-detail dl{grid-template-columns:minmax(88px,.7fr) minmax(0,1.3fr);gap:7px}
+}
+@media(max-width:380px){.cashback-metrics,.payment-metrics{grid-template-columns:1fr}.cashback-table td,.payment-table td{grid-template-columns:minmax(76px,.36fr) minmax(0,1fr);gap:7px}.payment-tabs{gap:4px}.payment-tabs button{padding:9px 10px;font-size:11px}}
