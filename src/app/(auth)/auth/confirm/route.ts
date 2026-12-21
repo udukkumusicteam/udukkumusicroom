@@ -3,6 +3,14 @@ import { createClient } from '@/lib/supabase/server';
 
 const allowedDestinations = new Set(['/login/update-password', '/login', '/login?approval=pending']);
 
+// The dev server binds to 0.0.0.0, but that is a bind address, not a usable
+// browser destination. Normalize callback redirects for locally generated links.
+function redirectUrl(request: NextRequest, path: string): URL {
+  const destination = new URL(path, request.url);
+  if (destination.hostname === '0.0.0.0') destination.hostname = 'localhost';
+  return destination;
+}
+
 /** Exchange Supabase email OTP/PKCE codes on the server so the recovery session is
  * written into the SSR cookies before the password form is rendered. */
 export async function GET(request: NextRequest) {
@@ -15,7 +23,7 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
 
   if (!supabase) {
-    return NextResponse.redirect(new URL('/login/reset?error=configuration', request.url));
+    return NextResponse.redirect(redirectUrl(request, '/login/reset?error=configuration'));
   }
 
   let error: { message: string } | null = null;
@@ -28,7 +36,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (error) {
-    return NextResponse.redirect(new URL('/login/reset?error=link_expired', request.url));
+    return NextResponse.redirect(redirectUrl(request, '/login/reset?error=link_expired'));
   }
-  return NextResponse.redirect(new URL(destination, request.url));
+  return NextResponse.redirect(redirectUrl(request, destination));
 }

@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/browser';
+import { submitClientSignup } from '@/app/(auth)/login/signup/actions';
 
 export function ClientSignupForm() {
   const [message,setMessage]=useState('');
@@ -16,17 +16,11 @@ export function ClientSignupForm() {
     const password=String(form.get('password')??'');
     const confirmation=String(form.get('confirmation')??'');
     if(password!==confirmation){setMessage('The passwords do not match.');setBusy(false);return;}
-    const client=createClient();
-    if(!client){setMessage('Account registration is unavailable until secure sign-in is configured.');setBusy(false);return;}
-    const origin=new URL(window.location.origin);
-    if(origin.hostname==='0.0.0.0')origin.hostname='localhost';
-    const emailRedirectTo=new URL('/auth/confirm?next=%2Flogin%3Fapproval%3Dpending',origin).toString();
     try {
-      const {error}=await client.auth.signUp({email,password,options:{emailRedirectTo,data:{full_name:fullName,client_self_signup:true}}});
-      if(error){setMessage(error.message);return;}
-      setMessage('Signup request received. Check your email to verify your address. The Udukku team must approve your account before member portal access is enabled.');
-      element.reset();
-    } catch {setMessage('The signup request could not be sent. Please try again.');}
+      const result=await submitClientSignup({fullName,email,password});
+      setMessage(result.message);
+      if(result.ok)element.reset();
+    } catch {setMessage('The account request could not be submitted. Please try again.');}
     finally {setBusy(false);}
   }
   return <form onSubmit={submit}>

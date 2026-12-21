@@ -42,6 +42,15 @@ export async function getPendingClientSignupApprovals():Promise<Result<ClientSig
 export async function reviewClientSignupApproval(requestId:string,decision:'approve'|'reject',note=''):Promise<Result<{reviewed:true}>>{
   const team=await getTeam(['admin']);if(!team.ok)return team;
   if(!isUuid(requestId))return{ok:false,message:'Signup request could not be found.'};
+  if(decision==='approve'){
+    const {data:request,error:requestError}=await team.data.client.from('client_account_approval_requests').select('user_id').eq('request_id',requestId).eq('request_status','pending').maybeSingle();
+    if(requestError||!request)return{ok:false,message:'Pending signup request could not be found.'};
+    const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if(!url||!key)return{ok:false,message:'Account approval is not configured. Contact the portal administrator.'};
+    const admin=createAdminClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+    const {error:confirmError}=await admin.auth.admin.updateUserById(request.user_id,{email_confirm:true});
+    if(confirmError)return{ok:false,message:'The signup account could not be activated. Please retry or contact the portal administrator.'};
+  }
   const {data,error}=await team.data.client.rpc('review_client_account_signup',{_request_id:requestId,_decision:decision,_review_note:note.trim()||null});
   if(error||!data)return{ok:false,message:error?.message??'Signup request could not be reviewed.'};
   revalidatePath('/manage/participants');revalidatePath('/manage');
