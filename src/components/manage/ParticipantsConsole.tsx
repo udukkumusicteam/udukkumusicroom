@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import {umrDateKey} from '@/lib/format/dates';
 import { Archive, Columns3, ExternalLink, Mail, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { updateMemberEmail } from '@/app/(manage)/manage/participants/actions';
 import { assignParticipant, getBatches, transferParticipant, type BatchesDashboard } from '@/app/(manage)/manage/batches/actions';
@@ -15,7 +16,7 @@ import {
 } from '@/app/(manage)/manage/participants/canonical-actions';
 
 type View = 'profile' | 'edit' | 'enrol' | 'batch_assign' | 'erase' | 'lead' | 'private' | 'pause' | 'cancel' | 'note' | 'message' | null;
-const baseForm: NewParticipant = { full_name: '', email: '', phone: '', whatsapp_number: '', city: '', registration_date: new Date().toISOString().slice(0,10), instrument_or_style: '', experience_level: '', musical_goals: '', returning_after_break: null, practice_requirements: '', enquiry_details: '', registration_source: '' };
+const baseForm: NewParticipant = { full_name: '', email: '', phone: '', whatsapp_number: '', city: '', registration_date: umrDateKey(), instrument_or_style: '', experience_level: '', musical_goals: '', returning_after_break: null, practice_requirements: '', enquiry_details: '', registration_source: '' };
 const columns = [
   ['participant_code','Participant ID'], ['email','Email'], ['phone','Phone'], ['package','Package'], ['batch','Batch'],
   ['facilitator','Facilitator'], ['membership','Membership'], ['membership_start','Subscription start'], ['membership_end','Renewal / end'], ['attendance','Attendance this month'], ['cashback','Cashback'], ['payment','Payment status'], ['joined','Date joined'],
@@ -51,9 +52,9 @@ export function ParticipantsConsole() {
   const [possibleDuplicates, setPossibleDuplicates] = useState<ParticipantListItem[]>([]);
   const [packages, setPackages] = useState<Array<{ package_id:string; name:string; code:string; monthly_fee_paise:number; requires_payment_before_activation:boolean; activation_requirement_configured:boolean }>>([]);
   const [batches, setBatches] = useState<Array<{ batch_id:string; name:string; active:boolean; capacity:number|null }>>([]);
-  const [enrollment, setEnrollment] = useState({ package_id:'', starts_on:new Date().toISOString().slice(0,10), renews_on:'', ends_on:'', batch_id:'', flexible_reason:'' });
+  const [enrollment, setEnrollment] = useState({ package_id:'', starts_on:umrDateKey(), renews_on:'', ends_on:'', batch_id:'', flexible_reason:'' });
   const [assignmentBatches, setAssignmentBatches] = useState<BatchesDashboard['batches']>([]);
-  const [batchAssignment, setBatchAssignment] = useState({ batch_id:'', starts_on:new Date().toISOString().slice(0,10), reason:'' });
+  const [batchAssignment, setBatchAssignment] = useState({ batch_id:'', starts_on:umrDateKey(), reason:'' });
   const [activationPaymentChoice, setActivationPaymentChoice] = useState('');
   const [leadInvitation, setLeadInvitation] = useState(false);
   const [eraseConfirmation, setEraseConfirmation] = useState('');
@@ -65,8 +66,8 @@ export function ParticipantsConsole() {
   const [noteValue, setNoteValue] = useState('');
   const [communicationValues, setCommunicationValues] = useState({ message_type:'follow_up',channel:'manual',subject:'',message_summary:'',message_url:'' });
   const [privateValues, setPrivateValues] = useState({ date_of_birth:'', guardian_name:'', guardian_contact:'' });
-  const [pauseValues, setPauseValues] = useState({ pause_start:new Date().toISOString().slice(0,10), expected_resume:'', reason:'', internal_notes:'' });
-  const [cancelValues, setCancelValues] = useState({ cancellation_date:new Date().toISOString().slice(0,10),reason:'',requested_by:'',effective_date:new Date().toISOString().slice(0,10) });
+  const [pauseValues, setPauseValues] = useState({ pause_start:umrDateKey(), expected_resume:'', reason:'', internal_notes:'' });
+  const [cancelValues, setCancelValues] = useState({ cancellation_date:umrDateKey(),reason:'',requested_by:'',effective_date:umrDateKey() });
   const duplicateConfirmation = useRef(false);
 
   const load = useCallback(async (term = search) => {
@@ -231,7 +232,7 @@ export function ParticipantsConsole() {
       const result = await getEnrollmentOptions();
       if (!result.ok) { setNotice(result.message); return; }
       setPackages(result.data.packages); setBatches(result.data.batches);
-      setEnrollment({ package_id:'', starts_on:new Date().toISOString().slice(0,10), renews_on:'', ends_on:'', batch_id:'', flexible_reason:'' });
+      setEnrollment({ package_id:'', starts_on:umrDateKey(), renews_on:'', ends_on:'', batch_id:'', flexible_reason:'' });
     } catch { setNotice('Enrollment options could not be loaded.'); }
     finally { setBusy(false); }
   }
@@ -242,7 +243,7 @@ export function ParticipantsConsole() {
       const result = await getBatches();
       if (!result.ok) { setNotice(result.message); return; }
       setAssignmentBatches(result.data.batches.filter(batch => batch.lifecycle_status === 'active'));
-      setBatchAssignment({ batch_id:'', starts_on:new Date().toISOString().slice(0,10), reason:'' });
+      setBatchAssignment({ batch_id:'', starts_on:umrDateKey(), reason:'' });
     } catch { setNotice('Current batches could not be loaded.'); }
     finally { setBusy(false); }
   }
@@ -424,7 +425,7 @@ export function ParticipantsConsole() {
         </form>:<>
           <div className="participant-profile-grid"><p><small>Registration date</small><strong>{selected.registration_date}</strong></p><p><small>Package</small><strong>{selected.currentMembership?.package_name_snapshot||'Not assigned'}</strong></p><p><small>Membership status</small><strong>{selected.currentMembership?.status||'Not enrolled'}</strong></p><p><small>Batch</small><strong>{selected.currentBatch?.name||'Not assigned'}</strong></p><p><small>Membership starts</small><strong>{selected.currentMembership?.starts_on||'—'}</strong></p><p><small>Renewal / end</small><strong>{selected.currentMembership?.renews_on||selected.currentMembership?.ends_on||'—'}</strong></p><p><small>Account</small><strong>{selected.auth_user_id?'Linked':'Not linked'}</strong></p><p><small>Instrument / style</small><strong>{selected.instrument_or_style||'—'}</strong></p></div>
           <section className="participant-history"><h3>Internal notes</h3>{timeline?.notes.length?timeline.notes.map(item=><article key={item.note_id}><p>{item.note}</p><small>{item.note_scope==='facilitator'?'Facilitator note':'Internal'} · {new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.created_at))}</small></article>):<p>No notes recorded.</p>}<h3>Communication log</h3>{timeline?.communications.length?timeline.communications.map(item=><article key={item.communication_id}><strong>{item.message_type} · {item.channel}</strong>{item.subject&&<span>{item.subject}</span>}<p>{item.message_summary}</p><small>{new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.created_at))}{item.status?` · ${item.status}`:''}</small></article>):<p>No communication records.</p>}<h3>Recent activity</h3>{timeline?.activity.length?timeline.activity.map(item=><article key={item.activity_id}><strong>{item.action.replaceAll('_',' ')}</strong>{item.reason&&<p>{item.reason}</p>}<small>{new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.created_at))}</small></article>):<p>No activity entries.</p>}</section>
-          <div className="participant-profile-actions">{canAdminister&&<><button className="manage-outline" onClick={()=>openEnrollment(selected)} disabled={busy}>Assign package</button>{selected.currentMembership?.status==='active'&&<button className="manage-outline" onClick={()=>void openBatchAssignment(selected)} disabled={busy}>Assign batch</button>}{selected.currentMembership?.status==='active'&&<button className="manage-outline" onClick={()=>{setPauseValues({pause_start:new Date().toISOString().slice(0,10),expected_resume:'',reason:'',internal_notes:''});setView('pause');}}>Pause membership</button>}{selected.currentMembership?.status==='paused'&&<button className="manage-outline" onClick={()=>void resumeMembership(selected)} disabled={busy}>Resume membership</button>}{['active','paused'].includes(selected.currentMembership?.status??'')&&<button className="manage-outline danger-outline" onClick={()=>{setCancelValues({cancellation_date:new Date().toISOString().slice(0,10),reason:'',requested_by:'',effective_date:new Date().toISOString().slice(0,10)});setView('cancel');}}>Cancel membership</button>}<button className="manage-outline" onClick={()=>void openPrivateDetails(selected)} disabled={busy}>Protected personal details</button>{!selected.auth_user_id&&selected.registration_status==='onboarding'&&<button className="manage-outline" onClick={()=>void invite(selected)} disabled={busy}><Mail size={14}/> Invite to account</button>}{selected.auth_user_id&&<button className="manage-outline danger-outline" onClick={()=>void deleteLoginAccount(selected)} disabled={busy}><Trash2 size={14}/> Delete login account only</button>}<button className="manage-outline danger-outline" onClick={()=>{setEraseConfirmation('');setNotice('');setView('erase');}} disabled={busy}><Trash2 size={14}/> Permanently delete participant and all data</button>{selected.registration_status==='onboarding'&&<button className="manage-outline" onClick={()=>void activate(selected)} disabled={busy}>Complete onboarding / activate</button>}{selected.registration_status!=='archived'&&<button className="manage-outline danger-outline" onClick={()=>void archive(selected)} disabled={busy}><Archive size={14}/> Archive</button>}</>}{(canManageBasics||canFacilitate)&&<button className="manage-outline" onClick={()=>{setNoteValue('');setView('note');}}>Add internal note</button>}{canManageBasics&&<button className="manage-outline" onClick={()=>{setCommunicationValues({message_type:'follow_up',channel:'manual',subject:'',message_summary:'',message_url:''});setView('message');}}>Log communication</button>}
+          <div className="participant-profile-actions">{canAdminister&&<><button className="manage-outline" onClick={()=>openEnrollment(selected)} disabled={busy}>Assign package</button>{selected.currentMembership?.status==='active'&&<button className="manage-outline" onClick={()=>void openBatchAssignment(selected)} disabled={busy}>Assign batch</button>}{selected.currentMembership?.status==='active'&&<button className="manage-outline" onClick={()=>{setPauseValues({pause_start:umrDateKey(),expected_resume:'',reason:'',internal_notes:''});setView('pause');}}>Pause membership</button>}{selected.currentMembership?.status==='paused'&&<button className="manage-outline" onClick={()=>void resumeMembership(selected)} disabled={busy}>Resume membership</button>}{['active','paused'].includes(selected.currentMembership?.status??'')&&<button className="manage-outline danger-outline" onClick={()=>{setCancelValues({cancellation_date:umrDateKey(),reason:'',requested_by:'',effective_date:umrDateKey()});setView('cancel');}}>Cancel membership</button>}<button className="manage-outline" onClick={()=>void openPrivateDetails(selected)} disabled={busy}>Protected personal details</button>{!selected.auth_user_id&&selected.registration_status==='onboarding'&&<button className="manage-outline" onClick={()=>void invite(selected)} disabled={busy}><Mail size={14}/> Invite to account</button>}{selected.auth_user_id&&<button className="manage-outline danger-outline" onClick={()=>void deleteLoginAccount(selected)} disabled={busy}><Trash2 size={14}/> Delete login account only</button>}<button className="manage-outline danger-outline" onClick={()=>{setEraseConfirmation('');setNotice('');setView('erase');}} disabled={busy}><Trash2 size={14}/> Permanently delete participant and all data</button>{selected.registration_status==='onboarding'&&<button className="manage-outline" onClick={()=>void activate(selected)} disabled={busy}>Complete onboarding / activate</button>}{selected.registration_status!=='archived'&&<button className="manage-outline danger-outline" onClick={()=>void archive(selected)} disabled={busy}><Archive size={14}/> Archive</button>}</>}{(canManageBasics||canFacilitate)&&<button className="manage-outline" onClick={()=>{setNoteValue('');setView('note');}}>Add internal note</button>}{canManageBasics&&<button className="manage-outline" onClick={()=>{setCommunicationValues({message_type:'follow_up',channel:'manual',subject:'',message_summary:'',message_url:''});setView('message');}}>Log communication</button>}
             <button className="manage-outline" onClick={()=>goTo('attendance',selected)}>Attendance</button><button className="manage-outline" onClick={()=>goTo('payments',selected)}>Payments</button><button className="manage-outline" onClick={()=>goTo('cashback',selected)}>Cashback</button><button className="manage-outline" onClick={()=>goTo('batches',selected)}>Batch</button><button className="manage-outline" onClick={()=>goTo('sessions',selected)}>Sessions</button></div>
         </>}
       </>}

@@ -1,21 +1,25 @@
-# Decisions
+# Product and operational decisions
 
-## 2026-12-10 — Cashback remains a conservative reference, not live automation
+## Cashback policy remains conservative
 
-The UMR brochure is the source for package-specific attendance tiers and the Brand Guidelines are the source for visual identity. For Habit 24-Day, 13 sessions is left for manual review because the brochure does not assign a tier. The helper withholds calculations while required attendance evidence is pending or the tier/input is unlisted. No production calculation, eligibility decision, or payout is enabled until policy details and evidence requirements are resolved and verified.
+The UMR brochure is the source for package attendance tiers. Habit 24-Day at 13 sessions remains manual review because the brochure does not specify that tier. Never invent percentages or payout amounts, and never infer camera-on time from join/leave events. The database has versioned policy/run/review/payout workflows, but a production-approved policy and end-to-end payout certification have not been verified in this audit.
 
-## 2026-12-10 — Google Meet is the intended provider; no attendance inference
+## Google Meet is intended; no unsupported attendance inference
 
-The product direction is Google Meet instead of Zoom. Session-link reads use a provider-neutral table/query, while historical Zoom schema objects remain pending a forward migration and data-preservation review. No Google Meet integration, Workspace access or evidence source has been verified. A meeting-link click is not attendance; joining/leaving data does not prove camera-on time. Keep attendance pending/manual where evidence or policy is unavailable, and require secure, auditable processing before decisions.
+Google Meet is the intended provider. The repository contains a legacy Zoom webhook path and provider-neutral session links, but no verified Google Workspace OAuth/Meet integration or evidence source. A meeting link click or participant join/leave interval alone is not verified attendance or camera-on evidence.
 
-## 2026-12-10 — No fabricated operational records
+## Preserve historical records and use canonical identity
 
-Production screens show customer-appropriate empty states until real, authorized backend records exist. Browser-local team entries are clearly labelled preview-only and never feed production aggregates, attendance validity, or financial decisions.
+`participants.participant_id` is the canonical participant key. Memberships, batch assignments, rosters, attendance, invoices and community recipients link to it. Transfers and policy changes are effective-dated/versioned; do not overwrite historical membership, attendance or financial facts. Financial corrections must be audited and use additive adjustments/refunds rather than deleting ledger history.
 
-## 2026-12-10 — Mobile member navigation has no bottom bar
+## No fabricated operational values
 
-The project owner selected the newer usability requirements while retaining the earlier explicit direction against mobile bottom navigation. Member navigation remains responsive page/sidebar navigation. The six destinations remain Home, Progress, Sessions, Rewards, Community, and Profile.
+Use meaningful empty states where source data is absent. Do not invent UPI/bank details, package prices beyond approved brochure values, integration status, attendance, payout, or member records. Show external integrations as unverified until a real connection check succeeds.
 
-## 2026-12-10 — Database foundation is draft-only
+## Settings are not automatically operational
 
-The current schema/RLS migrations are local proposals, not applied migrations. They have not been executed or RLS-tested. Treat SQL parsing as syntax validation only, not evidence of database behavior or production readiness.
+Migration 0026 provides versioned, role-scoped settings storage and effective-date scheduling. Some sections are configuration records only and have not yet been wired into all runtime modules. Until each module reads and validates its setting source, operators must continue using the module's established source of truth.
+
+## Verification and deployment safety
+
+The project owner reported applying migrations 0025 and 0026. This audit workspace did not connect to the target database and cannot verify that claim. Migration 0027 is an un-applied additive invoice-balance correction. Use a disposable clone, backups, and a tested migration process before applying it to production.

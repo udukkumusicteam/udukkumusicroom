@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import {useEffect,useMemo,useState} from 'react';
+import {useCallback,useEffect,useMemo,useState} from 'react';
 import {ArrowRight,Bell,CalendarDays,Image as ImageIcon,MessageCircle,Users} from 'lucide-react';
 import {getMyCommunityMessages,markMyCommunityMessageRead,replyToCommunityMessage} from '@/app/(manage)/manage/community/actions';
 
@@ -8,8 +8,8 @@ type CommunityMessage={message_id:string;title:string;body:string;audience_type:
 const label:Record<string,string>={global:'Announcements',batch:'My Batch',session:'My Sessions',individual:'Personal message'};
 const stamp=(v:string|null)=>v?new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short'}).format(new Date(v)):'—';
 export function MemberCommunityFeed({latestOnly=false,onUnread}:{latestOnly?:boolean;onUnread?:(count:number)=>void}){const[data,setData]=useState<{messages:CommunityMessage[];unread:number}|null>(null),[error,setError]=useState(''),[filter,setFilter]=useState('All Updates'),[opened,setOpened]=useState<CommunityMessage|null>(null),[reply,setReply]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
- async function load(){const r=await getMyCommunityMessages();if(r.ok){setData(r.data);setError('');onUnread?.(r.data.unread)}else setError(r.message)}useEffect(()=>{void load()},[]);
- const messages=data?.messages??[];const filtered=useMemo(()=>{const f=(m:CommunityMessage)=>filter==='All Updates'||(filter==='Announcements'&&m.audience_type==='global')||(filter==='My Batch'&&m.audience_type==='batch')||(filter==='My Sessions'&&m.audience_type==='session')||(filter==='Personal Messages'&&m.audience_type==='individual')||(filter==='Events'&&m.audience_type==='global'&&/event|workshop|holiday|concert|gather/i.test(`${m.title} ${m.body}`));return messages.filter(f)},[messages,filter]);
+ const load=useCallback(async()=>{const r=await getMyCommunityMessages();if(r.ok){setData(r.data);setError('');onUnread?.(r.data.unread)}else setError(r.message)},[onUnread]);useEffect(()=>{void load()},[load]);
+ const messages=useMemo(()=>data?.messages??[],[data?.messages]);const filtered=useMemo(()=>{const f=(m:CommunityMessage)=>filter==='All Updates'||(filter==='Announcements'&&m.audience_type==='global')||(filter==='My Batch'&&m.audience_type==='batch')||(filter==='My Sessions'&&m.audience_type==='session')||(filter==='Personal Messages'&&m.audience_type==='individual')||(filter==='Events'&&m.audience_type==='global'&&/event|workshop|holiday|concert|gather/i.test(`${m.title} ${m.body}`));return messages.filter(f)},[messages,filter]);
  async function open(m:CommunityMessage){setOpened(m);setReply('');if(!m.read_count){const r=await markMyCommunityMessageRead(m.message_id);if(r.ok&&r.data.read){setData(prev=>prev?{...prev,unread:Math.max(0,prev.unread-1),messages:prev.messages.map(x=>x.message_id===m.message_id?{...x,read_count:1}:x)}:prev);onUnread?.(Math.max(0,(data?.unread??1)-1))}}}
  async function sendReply(){if(!opened||!reply.trim())return;setBusy(true);const r=await replyToCommunityMessage(opened.message_id,reply);setBusy(false);setNotice(r.ok?'Your private reply was sent to the Udukku team.':r.message);if(r.ok)setReply('')}
  if(error)return <section className="community-member"><div className="sessions-alert" role="alert">{error}</div></section>;
