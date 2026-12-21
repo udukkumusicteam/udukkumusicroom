@@ -273,3 +273,49 @@
 .community-nav-count{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;border-radius:10px;background:#c13100;color:#fff;font-size:9px;line-height:1}
 .community-member .sessions-alert{margin:0}
 @media(max-width:760px){.community-head,.community-list-head{flex-direction:column;align-items:stretch}.community-head-actions{justify-content:flex-start}.community-head-actions button{flex:1 1 auto}.community-tools{flex-wrap:wrap}.community-tools label,.community-tools>select{width:100%;flex:1 1 100%}.community-card-top{flex-direction:column}.community-card-top>small{text-align:left}.community-card-meta{display:grid;grid-template-columns:1fr}.community-form-grid{grid-template-columns:1fr}.community-form-actions{justify-content:stretch}.community-form-actions button{flex:1 1 140px}.community-activity p{flex-direction:column;gap:3px}.community-activity p small{text-align:left}.community-member-intro{flex-wrap:wrap}.community-unread-count{margin-left:auto}}
+
+/* Central management settings */
+.settings-console,.settings-layout{display:grid;gap:16px;min-width:0;width:100%}
+.settings-heading h1,.settings-detail-heading h1{margin:5px 0;color:var(--brown);font-size:26px;line-height:1.25;overflow-wrap:anywhere}
+.settings-heading>p,.settings-detail-heading p{margin:0;color:#65717a;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.settings-alerts,.settings-warning{display:grid;gap:8px;padding:13px 15px;border:1px solid #f0d3a7;border-radius:11px;background:#fff8eb;color:#785716;font-size:12px;line-height:1.5}
+.settings-alerts h2{display:flex;align-items:center;gap:7px;margin:0;color:#684d1d;font-size:14px}
+.settings-alerts ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:5px 18px;margin:0;padding-left:18px}
+.settings-alerts p{margin:0;color:#7b6a4b;font-size:10px}
+.settings-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.settings-section-card{display:grid;grid-template-columns:36px minmax(0,1fr) 16px;align-items:center;gap:11px;min-width:0;min-height:88px;padding:13px;border:1px solid #eee8dc;border-radius:11px;background:#fffdf8;color:#34464e;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s}
+.settings-section-card:hover{border-color:#c89d76;transform:translateY(-1px)}
+.settings-section-icon{display:grid;place-items:center;width:35px;height:35px;border-radius:10px;background:#f7efe3;color:#8a4b2b}
+.settings-section-card>span:nth-child(2){display:grid;gap:5px}
+.settings-section-card strong{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.settings-section-card small{color:#6c777c;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+.settings-section-card>svg{color:#9b8e7b}
+.settings-layout{grid-template-columns:minmax(180px,238px) minmax(0,1fr);align-items:start;gap:17px}
+.settings-local-nav{position:sticky;top:12px;display:grid;gap:9px;max-height:calc(100dvh - 24px);overflow:auto;padding:10px;border:1px solid #eee8dc;border-radius:12px;background:#fffdf8;scrollbar-width:thin}
+.settings-back{display:flex;align-items:center;gap:7px;padding:8px;color:#8b472a;font-size:11px;font-weight:700;text-decoration:none}
+.settings-local-nav nav{display:grid;gap:3px}
+.settings-local-nav nav button{display:flex;align-items:flex-start;gap:8px;width:100%;padding:9px 8px;border:0;border-radius:8px;background:transparent;color:#5d6a70;font:inherit;font-size:10px;line-height:1.4;text-align:left;cursor:pointer}
+.settings-local-nav nav button svg{flex:none;margin-top:1px}
+.settings-local-nav nav button.active{background:#f5ecdf;color:#774127;font-weight:700}
+.settings-detail{display:grid;gap:14px;min-width:0;padding:16px;border:1px solid #eee8dc;border-radius:12px;background:#fff}
+.settings-detail-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:12px;border-bottom:1px solid #f0ece4}
+.settings-unsaved{flex:none;padding:5px 8px;border-radius:20px;background:#fff0d6;color:#805713;font-size:10px;font-weight:700}
+.settings-warning{display:flex;align-items:flex-start;padding:10px 12px}
+.settings-warning svg{flex:none;margin-top:1px}
+.settings-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.settings-field-grid>label,.settings-reason{display:grid;align-content:start;gap:6px;min-width:0;color:#52616a;font-size:11px;font-weight:700;line-height:1.4}
+.settings-field-grid>label input,.settings-field-grid>label textarea,.settings-reason input{width:100%;min-width:0;min-height:38px;padding:9px 10px;border:1px solid #e7e0d5;border-radius:8px;background:#fff;color:#34464e;font:inherit;font-size:12px;font-weight:400}
+.settings-field-grid>label textarea{min-height:100px;resize:vertical;line-height:1.5}
+.settings-field-grid>label input:disabled,.settings-field-grid>label textarea:disabled,.settings-reason input:disabled{background:#f7f6f3;color:#6d7579}
+.settings-field-grid>label small{color:#788287;font-size:10px;font-weight:400;line-height:1.45}
+.settings-field-grid .settings-field-wide{grid-column:1/-1}
+.settings-meta-fields{padding-top:12px;border-top:1px solid #f0ece4}
+.settings-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #f0ece4}
+.settings-readonly{margin:0;color:#748087;font-size:10px;text-align:right}
+.settings-log-table{display:grid;min-width:0;overflow:auto}
+.settings-log-head,.settings-log-row{display:grid;grid-template-columns:1fr 1.3fr 1fr 1.1fr 1fr;gap:10px;min-width:760px;padding:10px;border-bottom:1px solid #f0ece4;font-size:10px;line-height:1.45}
+.settings-log-head{background:#f8f5ef;color:#5c686e;font-weight:700}
+.settings-log-row{color:#43545d;overflow-wrap:anywhere}
+.settings-log-row strong{text-transform:capitalize}
+@media(max-width:850px){.settings-layout{grid-template-columns:minmax(0,1fr)}.settings-local-nav{position:relative;top:auto;max-height:none}.settings-local-nav nav{display:flex;overflow:auto;scrollbar-width:thin}.settings-local-nav nav button{flex:none;width:auto;max-width:190px}.settings-overview-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.settings-detail{padding:12px}.settings-field-grid{grid-template-columns:1fr}.settings-field-grid .settings-field-wide{grid-column:auto}.settings-actions{justify-content:stretch}.settings-actions button{flex:1}.settings-detail-heading{flex-direction:column}}
