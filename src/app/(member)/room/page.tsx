@@ -8,6 +8,8 @@ import { MemberSessionList } from '@/components/member/MemberSessionList';
 import { MemberCashbackPanel } from '@/components/member/MemberCashbackPanel';
 import { MyBatchPanel } from '@/components/member/MyBatchPanel';
 import { MemberPaymentsPanel } from '@/components/member/MemberPaymentsPanel';
+import { MemberCommunityFeed } from '@/components/member/CommunityFeed';
+import { getMyCommunityUnreadCount } from '@/app/(manage)/manage/community/actions';
 import { MemberPasswordSettings } from '@/components/member/MemberPasswordSettings';
 import { NextSessionHero } from '@/components/member/NextSessionHero';
 import { signOutFromPortal } from '@/lib/queries/auth';
@@ -37,7 +39,7 @@ function PageIntro({ eyebrow, title, description }: { eyebrow: string; title: st
   return <div className="page-intro"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>;
 }
 
-function ContentPage({ active, notify, navigate }: { active: string; notify: (message: string) => void; navigate: (page: string) => void }) {
+function ContentPage({ active, notify, navigate, onUnread }: { active: string; notify: (message: string) => void; navigate: (page: string) => void; onUnread:(count:number)=>void }) {
   if (active === 'My Progress') return <>
     <PageIntro eyebrow="YOUR MUSICAL JOURNEY" title="My progress" description="A place to notice the practice you make time for, at your own pace." />
     <div className="inner-grid">
@@ -70,12 +72,8 @@ function ContentPage({ active, notify, navigate }: { active: string; notify: (me
   </>;
 
   if (active === 'Community') return <>
-    <PageIntro eyebrow="A ROOM FULL OF MUSIC" title="Community" description="A supportive community is part of the Udukku Music Room experience." />
-    <div className="inner-grid">
-      <section className="card wide-card"><div className="card-top"><div><div className="section-kicker">ANNOUNCEMENTS</div><h2>From your Music Room</h2></div><Bell size={20} className="section-icon" /></div><EmptyNotice>No announcements yet.</EmptyNotice></section>
-      <section className="card"><div className="section-kicker">COMMUNITY EVENTS</div><h2>Gather around music</h2><p className="body-copy">Community events are part of Habit 8-Day, Habit 12-Day and Habit 24-Day packages.</p><EmptyNotice>No upcoming events.</EmptyNotice></section>
-      <section className="card"><div className="section-kicker">YOUR PEOPLE</div><h2>Stay connected</h2><p className="body-copy">A supportive community for people who love music and want to practise consistently.</p><EmptyNotice>Community updates will appear here.</EmptyNotice></section>
-    </div>
+    <PageIntro eyebrow="A ROOM FULL OF MUSIC" title="Community" description="Official announcements and private updates selected for you." />
+    <MemberCommunityFeed onUnread={onUnread}/>
   </>;
 
   if (active === 'Profile') return <>
@@ -101,6 +99,7 @@ function ContentPage({ active, notify, navigate }: { active: string; notify: (me
       <section className="card reward-card"><div className="reward-decoration"><span>✳</span><span>✳</span></div><div className="section-kicker">YOUR REWARDS</div><h2>Consistency matters.</h2><p>Your rewards details will appear here once confirmed.</p><button className="text-link" onClick={() => navigate('Rewards')}>View rewards status <ArrowRight size={15} /></button></section>
       <section className="quote-card"><div className="quote-mark">“</div><blockquote>The room is open.<br />Your riyaz is waiting.</blockquote><div className="quote-bottom"><span>UDUKKU MUSIC ROOM</span><Music2 size={18} /></div><div className="quote-wave">∿ ∿ ∿</div></section>
     </div>
+    <section className="card section-card"><MemberCommunityFeed latestOnly onUnread={onUnread}/></section>
   </>;
 }
 
@@ -112,7 +111,8 @@ export default function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [today, setToday] = useState('');
-  useEffect(() => { setToday(formatUmrDate(new Date())); }, []);
+  const [communityUnread,setCommunityUnread]=useState(0);
+  useEffect(() => { setToday(formatUmrDate(new Date())); void getMyCommunityUnreadCount().then(setCommunityUnread); }, []);
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800); };
   const selectPage = (label: string) => { router.push(memberPaths[label] ?? '/room'); setMenuOpen(false); };
   const signOut = async () => { await signOutFromPortal(); router.push('/login'); };
@@ -123,7 +123,7 @@ export default function HomePage() {
         <div className="brand-mark"><Image src="/brand/udukku-logo-brown.png" alt="Udukku" width={138} height={37} priority /></div>
         <div className="room-label">MUSIC ROOM <span>MEMBER SPACE</span></div>
         <nav className="side-nav" aria-label="Member navigation">
-          {navItems.map(({ label, icon: Icon }) => <button key={label} onClick={() => selectPage(label)} className={`nav-link ${active === label ? 'active' : ''}`} aria-current={active === label ? 'page' : undefined}><Icon size={19} strokeWidth={1.8} /><span>{label}</span>{active === label && <span className="nav-dot" />}</button>)}
+          {navItems.map(({ label, icon: Icon }) => <button key={label} onClick={() => selectPage(label)} className={`nav-link ${active === label ? 'active' : ''}`} aria-current={active === label ? 'page' : undefined}><Icon size={19} strokeWidth={1.8} /><span>{label}</span>{label==='Community'&&communityUnread>0&&<b className="community-nav-count" aria-label={`${communityUnread} unread community messages`}>{communityUnread>99?'99+':communityUnread}</b>}{active === label && <span className="nav-dot" />}</button>)}
         </nav>
         <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18} /></div><strong>Need a hand?</strong><p>We’re here to help you find your way.</p><button onClick={() => notify('Please contact the Udukku team for support.')}>Get in touch <ArrowRight size={14} /></button></div><button className="logout" onClick={() => { void signOut(); }}><LogOut size={17} /> Sign out</button></div>
       </aside>
@@ -138,7 +138,7 @@ export default function HomePage() {
 
         <div className="content-wrap">
           {active === 'Home' && <div className="date-line">{today}</div>}
-          {sessionDetailId ? <MemberSessionDetail sessionId={sessionDetailId} /> : <ContentPage active={active} notify={notify} navigate={selectPage} />}
+          {sessionDetailId ? <MemberSessionDetail sessionId={sessionDetailId} /> : <ContentPage active={active} notify={notify} navigate={selectPage} onUnread={setCommunityUnread} />}
           <footer className="page-footer"><span>Made for the music in you.</span><span>UDUKKU MUSIC ROOM <i>·</i> YOUR MUSIC ROOM</span></footer>
         </div>
       </section>
