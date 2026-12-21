@@ -263,17 +263,26 @@ export async function prepareParticipantEnrollment(input: {
 }): Promise<Result<{ membership_id: string; invoice_id: string | null; already_exists: boolean }>> {
   const team = await getTeam(['admin']);
   if (!team.ok) return team;
-  if (!isUuid(input.participant_id) || !isUuid(input.package_id) || !isDate(input.starts_on) || input.starts_on>umrDateKey() ||
+  if (!isUuid(input.participant_id) || !isUuid(input.package_id) || !isDate(input.starts_on) ||
       (input.ends_on && !isDate(input.ends_on)) || (input.renews_on && !isDate(input.renews_on)) ||
       (input.ends_on && input.ends_on < input.starts_on) || (input.renews_on && input.renews_on < input.starts_on) ||
       (input.batch_id && !isUuid(input.batch_id))) return { ok: false, message: 'Check the participant, package, batch, and membership dates.' };
+  if (input.starts_on > umrDateKey()) return { ok: false, message: 'Membership start dates must be today or earlier; future-dated enrollment is not available.' };
   if (!input.batch_id && !input.flexible_arrangement_reason?.trim()) return { ok: false, message: 'Select a batch or provide a reason for an administrator-approved flexible arrangement.' };
   const { data, error } = await team.data.client.rpc('prepare_participant_enrollment', {
     _participant_id: input.participant_id, _package_id: input.package_id, _starts_on: input.starts_on,
     _batch_id: input.batch_id || null, _flexible_reason: input.flexible_arrangement_reason?.trim() || null,
     _renews_on: input.renews_on || null, _ends_on: input.ends_on || null,
   });
-  if (error || !data?.membership_id) return { ok: false, message: 'Enrollment could not be saved. Verify migration 0006, batch capacity, package availability, and administrator access; no partial enrollment should be created.' };
+  if (error) {
+    const message = error.code === '22023'
+      ? 'Check the enrollment dates. New enrollments must start today or earlier; future-dated starts are not supported here.'
+      : error.code === '23514'
+        ? error.message
+        : `Enrollment could not be saved: ${error.message}`;
+    return { ok: false, message };
+  }
+  if (!data?.membership_id) return { ok: false, message: 'Enrollment could not be saved because the database returned no membership. No partial enrollment was created.' };
   revalidatePath('/manage/participants');
   return { ok: true, data: { membership_id: data.membership_id, invoice_id: data.invoice_id ?? null, already_exists: Boolean(data.already_exists) } };
 }
