@@ -28,7 +28,7 @@ export function NextSessionHero() {
   const start = Date.parse(session.starts_at);
   const end = Date.parse(session.ends_at);
   const terminalStatus = session.status === 'cancelled' || session.status === 'rescheduled' || session.status === 'completed';
-  const canJoin = now >= start && now < end && Boolean(joinUrl) && !terminalStatus;
+  const canJoin = Boolean(joinUrl) && !terminalStatus;
   const reason = terminalStatus ? `This session is ${session.status}.` : !joinUrl ? 'A meeting link is not available.' : now < start ? 'The meeting link opens at the scheduled start time.' : now >= end ? 'The scheduled meeting time has ended.' : '';
   const countdown = start > now ? remainingTime(start - now) : 'Happening now';
 

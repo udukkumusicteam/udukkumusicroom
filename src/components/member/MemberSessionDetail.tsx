@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Clock3, ExternalLink, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Check, Clock3, Copy, ExternalLink, RefreshCw } from 'lucide-react';
 import { AttendanceInterval, getMemberSessionDetail } from '@/lib/queries/member-sessions';
 import { formatUmrDateTime } from '@/lib/format/dates';
 
 export function MemberSessionDetail({ sessionId }: { sessionId: string }) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof getMemberSessionDetail>> | null>(null);
   const [reload, setReload] = useState(0);
+  const [copyStatus, setCopyStatus] = useState('');
   const load = useCallback(async () => setResult(await getMemberSessionDetail(sessionId)), [sessionId]);
   useEffect(() => { void load(); }, [load, reload]);
   useEffect(() => { const refresh=()=>{if(document.visibilityState==='visible')void load()};window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}; }, [load]);
@@ -20,13 +21,18 @@ export function MemberSessionDetail({ sessionId }: { sessionId: string }) {
   if (!result.data) return <StateMessage title="This session isn’t available" message="It may not be assigned to your account, or the link may no longer be valid." />;
 
   const { session, attendance, intervals, meetingUrl } = result.data;
-  const eligibleToJoin = Boolean(meetingUrl && ['upcoming','live'].includes(session.status) && Date.now() >= Date.parse(session.starts_at) && Date.now() < Date.parse(session.ends_at));
+  const eligibleToJoin = Boolean(meetingUrl && ['upcoming','live'].includes(session.status));
+  async function copyMeetingLink() {
+    if (!meetingUrl) return;
+    try { await navigator.clipboard.writeText(meetingUrl); setCopyStatus('Meeting link copied.'); }
+    catch { setCopyStatus('Copy is unavailable in this browser. Select the link text to copy it.'); }
+  }
   const attendanceLabel = !attendance ? 'Not recorded' : attendance.verification_status !== 'verified' ? (attendance.verification_status === 'needs_review' ? 'Under review' : 'Awaiting verification') : attendance.status.replaceAll('_',' ');
   return <div className="session-detail-stack">
     <Link className="back-link" href="/room/sessions"><ArrowLeft size={16} /> All sessions</Link>
     <section className="card session-detail-card"><div className="section-kicker">SESSION DETAILS</div><h2>{session.title}</h2><p>{formatUmrDateTime(session.starts_at)} – {formatUmrDateTime(session.ends_at, { dateStyle: undefined, timeStyle: 'short' })}</p>
-      {eligibleToJoin&&<a className="sessions-secondary" href={meetingUrl!} target="_blank" rel="noopener noreferrer">Join session meeting <ExternalLink size={14}/></a>}
-      {meetingUrl&&!eligibleToJoin&&['upcoming','live'].includes(session.status)&&Date.now()<Date.parse(session.starts_at)&&<p className="micro-note">A meeting link is ready; the join button will be available at session time.</p>}
+      {meetingUrl&&eligibleToJoin&&<div className="member-meeting-access"><div className="member-meeting-link-row"><span>Meeting link</span><code>{meetingUrl}</code><button className="sessions-secondary" type="button" onClick={()=>void copyMeetingLink()}><Copy size={14}/>{copyStatus==='Meeting link copied.'?<><Check size={14}/>Copied</>:'Copy link'}</button></div><a className="sessions-primary" href={meetingUrl} target="_blank" rel="noopener noreferrer">Join now <ExternalLink size={14}/></a>{copyStatus&&<p className="micro-note" role="status">{copyStatus}</p>}</div>}
+      {!meetingUrl&&['upcoming','live'].includes(session.status)&&<p className="micro-note">The team has not added a meeting link for this session yet.</p>}
       <div className="verdict-summary"><span>Attendance status</span><strong>{attendanceLabel}</strong></div>
       {session.status === 'cancelled' || session.status === 'rescheduled' ? <p className="body-copy">Session status: {session.status}. {session.cancellation_or_change_reason || 'No reason has been recorded.'}</p> : null}
       {!attendance && <p className="body-copy">No attendance verdict is available for this session yet.</p>}

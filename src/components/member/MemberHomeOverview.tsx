@@ -28,7 +28,7 @@ export function MemberHomeOverview({ today }: { today: string }) {
 
   const data: MemberHomeData = result.data;
   const next = data.sessions.filter(session => ['upcoming', 'live'].includes(session.status) && Date.parse(session.ends_at) >= Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
-  const canJoin = Boolean(next?.meeting_url && Date.now() >= Date.parse(next.starts_at) && Date.now() < Date.parse(next.ends_at));
+  const canJoin = Boolean(next?.meeting_url && ['upcoming','live'].includes(next.status));
   const attendanceRate = data.attendance.verified ? Math.round(data.attendance.present / data.attendance.verified * 100) : null;
   const unpaid = data.outstanding_paise;
   const latestReward = cashback?.status === 'ready' ? cashback.rows[0] : null;

@@ -12,6 +12,7 @@ import { MemberCommunityFeed } from '@/components/member/CommunityFeed';
 import { getMyCommunityUnreadCount } from '@/app/(manage)/manage/community/actions';
 import { MemberPasswordSettings } from '@/components/member/MemberPasswordSettings';
 import { MemberHomeOverview } from '@/components/member/MemberHomeOverview';
+import { MemberActivityCalendar } from '@/components/member/MemberActivityCalendar';
 import { MemberProfilePanel } from '@/components/member/MemberProfilePanel';
 import { MemberProgressPanel } from '@/components/member/MemberProgressPanel';
 import { MemberNotificationMenu } from '@/components/member/MemberNotificationMenu';
@@ -92,6 +93,7 @@ function ContentPage({ active, navigate, onUnread }: { active: string; navigate:
 
   return <>
     <MemberHomeOverview today={new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeZone:'Asia/Kolkata'}).format(new Date())}/>
+    <MemberActivityCalendar />
     <section className="card section-card"><div className="section-kicker">LATEST UPDATES</div><MemberCommunityFeed latestOnly onUnread={onUnread}/></section>
   </>;
 }
