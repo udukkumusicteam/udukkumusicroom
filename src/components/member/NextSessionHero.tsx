@@ -15,6 +15,7 @@ export function NextSessionHero() {
   const [now, setNow] = useState(Date.now());
   const load = useCallback(async () => setResult(await getMemberNextSession()), []);
   useEffect(() => { void load(); }, [load, reload]);
+  useEffect(() => { const refresh=()=>{if(document.visibilityState==='visible')void load()};window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}; }, [load]);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
 
   if (!result) return <section className="next-session-hero card" aria-live="polite"><div className="state-skeleton" /><p>Checking your next session…</p></section>;
