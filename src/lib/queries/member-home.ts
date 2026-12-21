@@ -1,6 +1,6 @@
 'use client';
 
-import { createClient } from '@/lib/supabase/browser';
+import { createClient, getBrowserUser } from '@/lib/supabase/browser';
 import { umrDateKey } from '@/lib/format/dates';
 import { getMemberSessions, type MemberSession } from '@/lib/queries/member-sessions';
 
@@ -17,7 +17,7 @@ export type MemberHomeResult = { status: 'ready'; data: MemberHomeData | null } 
 export async function getMemberHome(): Promise<MemberHomeResult> {
   const client = createClient();
   if (!client) return { status: 'not_configured' };
-  const { data: { user }, error: authError } = await client.auth.getUser();
+  const { data: { user }, error: authError } = await getBrowserUser(client);
   if (authError) return { status: 'error', message: 'We could not verify your sign-in. Please refresh and try again.' };
   if (!user) return { status: 'signed_out' };
 
@@ -117,7 +117,7 @@ export async function getMemberHome(): Promise<MemberHomeResult> {
 export async function updateMyMemberProfile(input: { full_name: string; phone: string; whatsapp_number: string; city: string; instrument_or_style: string; experience_level: string; musical_goals: string }): Promise<{ ok: boolean; message: string }> {
   const client = createClient();
   if (!client) return { ok: false, message: 'Secure sign-in is unavailable.' };
-  const { data: { user }, error: authError } = await client.auth.getUser();
+  const { data: { user }, error: authError } = await getBrowserUser(client);
   if (authError || !user) return { ok: false, message: 'Please sign in again.' };
   const clean = Object.fromEntries(Object.entries(input).map(([key, value]) => [key, value.trim()]));
   if (!clean.full_name || clean.full_name.length > 120) return { ok: false, message: 'Enter a name of 1–120 characters.' };
