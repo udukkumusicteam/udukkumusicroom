@@ -8,6 +8,10 @@ export function getPortalAuthErrorMessage(code?: string): string {
       return 'You signed in, but portal access could not be verified. The administrator should check the user_roles permission and RLS policy.';
     case 'role_unassigned':
       return 'This account does not have a portal role assigned. Contact the portal administrator.';
+    case 'approval_pending':
+      return 'Your email is verified. Your member account is waiting for Udukku team approval.';
+    case 'signup_rejected':
+      return 'Your member account request was not approved. Please contact the Udukku team.';
     default:
       return '';
   }

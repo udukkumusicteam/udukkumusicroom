@@ -24,6 +24,19 @@ export async function signInToPortal(email: string, password: string, audience: 
       if (detail.includes('too many requests')) return { ok: false, message: 'Too many sign-in attempts. Please wait a few minutes and try again.' };
       return { ok: false, message: 'Supabase could not complete sign-in. Check the project configuration and try again.' };
     }
+    if (audience === 'member') {
+      const { data: { user } } = await client.auth.getUser();
+      if (user) {
+        const { data: roles } = await client.from('user_roles').select('role').eq('user_id',user.id);
+        if (!(roles??[]).some(row=>row.role==='member')) {
+          const { data: request } = await client.from('client_account_approval_requests').select('request_status').eq('user_id',user.id).maybeSingle();
+          await client.auth.signOut();
+          if (request?.request_status==='pending') return {ok:false,message:'Your email is verified. Your member account is waiting for Udukku team approval.'};
+          if (request?.request_status==='rejected') return {ok:false,message:'Your member account request was not approved. Please contact the Udukku team.'};
+          return {ok:false,message:'This account does not have member portal access. Contact the Udukku team.'};
+        }
+      }
+    }
     return { ok: true, destination: audience === 'team' ? '/manage' : '/room' };
   } catch {
     return { ok: false, message: 'Could not connect to secure sign-in. Check your connection and try again.' };

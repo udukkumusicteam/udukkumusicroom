@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
-const allowedDestinations = new Set(['/login/update-password', '/login']);
+const allowedDestinations = new Set(['/login/update-password', '/login', '/login?approval=pending']);
 
 /** Exchange Supabase email OTP/PKCE codes on the server so the recovery session is
  * written into the SSR cookies before the password form is rendered. */

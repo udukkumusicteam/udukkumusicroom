@@ -8,7 +8,7 @@ import { assignParticipant, getBatches, transferParticipant, type BatchesDashboa
 import {
   addParticipantNote, cancelParticipantMembership, completeParticipantOnboarding, configurePackageActivationPayment, createParticipantLead, deleteParticipantLoginAccount, deleteParticipantCompletely,
   getParticipantTimeline, logParticipantCommunication, getEnrollmentOptions,
-  getParticipantPermissions, getParticipantPrivateDetails, inviteExistingParticipant, listCanonicalParticipants,
+  getParticipantPermissions, getParticipantPrivateDetails, getPendingClientSignupApprovals, reviewClientSignupApproval, inviteExistingParticipant, listCanonicalParticipants, type ClientSignupApproval,
   pauseParticipantMembership, prepareParticipantEnrollment, resumeParticipantMembership,
   saveParticipantPrivateDetails, setParticipantAdministrativeStatus, updateCanonicalParticipant,
   type NewParticipant, type ParticipantListItem,
@@ -25,6 +25,8 @@ type Column = typeof columns[number][0];
 export function ParticipantsConsole() {
   const router = useRouter();
   const [people, setPeople] = useState<ParticipantListItem[]>([]);
+  const [signupApprovals,setSignupApprovals]=useState<ClientSignupApproval[]>([]);
+  const [approvalError,setApprovalError]=useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -75,7 +77,10 @@ export function ParticipantsConsole() {
         setPeople(result.data);
         setSelected(current => current ? result.data.find(person => person.participant_id === current.participant_id) ?? current : current);
       } else setError(result.message);
-      if (permissionResult.ok) { setCanAdminister(permissionResult.data.canAdminister); setCanManageBasics(permissionResult.data.canManageBasics); setCanFacilitate(permissionResult.data.canFacilitate); }
+      if (permissionResult.ok) {
+        setCanAdminister(permissionResult.data.canAdminister); setCanManageBasics(permissionResult.data.canManageBasics); setCanFacilitate(permissionResult.data.canFacilitate);
+        if(permissionResult.data.canAdminister){const approvals=await getPendingClientSignupApprovals();if(approvals.ok){setSignupApprovals(approvals.data);setApprovalError('')}else setApprovalError(approvals.message)}else setSignupApprovals([]);
+      }
     } catch { setError('Participant records could not be loaded. Please try again.'); }
     finally { setLoading(false); }
   }, [search]);
@@ -340,6 +345,14 @@ export function ParticipantsConsole() {
     finally { setBusy(false); }
   }
 
+  async function handleSignupReview(request:ClientSignupApproval,decision:'approve'|'reject') {
+    if(!window.confirm(`${decision==='approve'?'Approve':'Reject'} the member account request for ${request.full_name} (${request.email})?`))return;
+    const note=decision==='reject'?window.prompt('Optional note for the team record:')??'':'';
+    setBusy(true);setNotice('');
+    try{const result=await reviewClientSignupApproval(request.request_id,decision,note);if(!result.ok){setNotice(result.message);return}setNotice(decision==='approve'?'Account approved. The client can now sign in to the member portal.':'Account request rejected.');await load()}
+    catch{setNotice('Signup request could not be reviewed.')}finally{setBusy(false)}
+  }
+
   const goTo = (section: string, person: ParticipantListItem) => router.push(`/manage/${section}?participant_id=${encodeURIComponent(person.participant_id)}&participant_code=${encodeURIComponent(person.participant_code)}`);
 
   return <section className="members-manager participant-console" aria-label="Participant management">
@@ -356,6 +369,7 @@ export function ParticipantsConsole() {
       <button type="button" className="manage-outline" onClick={() => setShowColumns(value => !value)}><Columns3 size={15}/> Columns</button>
       {canManageBasics&&<button type="button" className="manage-primary" onClick={() => { setValues(baseForm); setLeadInvitation(false); setView('lead'); setNotice(''); }}><Plus size={16}/> Add participant</button>}
     </div>
+    {canAdminister&&<section className="card section-card signup-approval-panel"><div className="card-top"><div><div className="section-kicker">ACCOUNT APPROVAL</div><h2>New member requests <span className="signup-approval-count">{signupApprovals.length}</span></h2><p className="body-copy">Approved clients receive member-portal access. Email verification is required before approval.</p></div><button className="manage-outline" type="button" onClick={()=>void load()} disabled={busy}><RefreshCw size={14}/> Refresh</button></div>{approvalError&&<p className="login-message" role="alert">{approvalError}</p>}{signupApprovals.length?signupApprovals.map(request=><article className="signup-approval-row" key={request.request_id}><div><strong>{request.full_name}</strong><span>{request.email}</span><small>Requested {new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short'}).format(new Date(request.requested_at))}</small></div><div><button className="manage-primary" type="button" disabled={busy} onClick={()=>void handleSignupReview(request,'approve')}>Approve</button><button className="manage-outline danger-outline" type="button" disabled={busy} onClick={()=>void handleSignupReview(request,'reject')}>Reject</button></div></article>):<p className="sessions-empty">No pending client account requests.</p>}</section>}
     <details className="participant-extra-filters"><summary>More filters</summary><div className="participant-filter-grid">
       <label>Package<select className="participant-filter" value={packageFilter} onChange={event=>setPackageFilter(event.target.value)}><option value="all">All packages</option>{packageOptions.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
       <label>Batch<select className="participant-filter" value={batchFilter} onChange={event=>setBatchFilter(event.target.value)}><option value="all">All batches</option>{batchOptions.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
