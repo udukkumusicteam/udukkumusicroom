@@ -8,6 +8,7 @@ import { MemberSessionList } from '@/components/member/MemberSessionList';
 import { MemberCashbackPanel } from '@/components/member/MemberCashbackPanel';
 import { MyBatchPanel } from '@/components/member/MyBatchPanel';
 import { MemberPaymentsPanel } from '@/components/member/MemberPaymentsPanel';
+import { MemberPasswordSettings } from '@/components/member/MemberPasswordSettings';
 import { NextSessionHero } from '@/components/member/NextSessionHero';
 import { signOutFromPortal } from '@/lib/queries/auth';
 import { formatUmrDate } from '@/lib/format/dates';
@@ -83,7 +84,7 @@ function ContentPage({ active, notify, navigate }: { active: string; notify: (me
       <section className="card"><div className="section-kicker">PERSONAL DETAILS</div><h2>Your profile</h2><EmptyNotice>Your personal details will appear here.</EmptyNotice></section>
       <section className="card"><div className="section-kicker">MUSIC & PRACTICE</div><h2>Your musical journey</h2><EmptyNotice>Your instrument, style and practice goals will appear here.</EmptyNotice></section>
       <section className="card"><div className="section-kicker">MEMBERSHIP</div><h2>Your Music Room details</h2><EmptyNotice>Your package, subscription dates, batch and facilitator will appear here.</EmptyNotice></section>
-      <section className="card"><div className="section-kicker">ACCOUNT & PAYMENTS</div><h2>Account settings</h2><EmptyNotice>Your payment details and notification preferences will appear here.</EmptyNotice></section>
+      <section className="card"><div className="section-kicker">ACCOUNT SECURITY</div><h2>Change your password</h2><p className="body-copy">Choose a new password for this member account.</p><MemberPasswordSettings /></section><section className="card"><div className="section-kicker">ACCOUNT & PAYMENTS</div><h2>Account settings</h2><EmptyNotice>Your payment details and notification preferences will appear here.</EmptyNotice></section>
     </div>
   </>;
 

@@ -53,7 +53,11 @@ export async function middleware(request: NextRequest) {
   const isMemberRole = roleSet.has('member');
 
   if (!isStaff && !isMemberRole) {
-    if (isManage || isMember) return NextResponse.redirect(new URL('/login?error=role_unassigned', request.url));
+    if (isManage || isMember) {
+      const {data:signupRequest}=await supabase.from('client_account_approval_requests').select('request_status').eq('user_id',user.id).maybeSingle();
+      const reason=signupRequest?.request_status==='pending'?'approval_pending':signupRequest?.request_status==='rejected'?'signup_rejected':'role_unassigned';
+      return NextResponse.redirect(new URL(`/login?error=${reason}`, request.url));
+    }
     return response;
   }
   if (isManage && !isStaff) return NextResponse.redirect(new URL('/room', request.url));

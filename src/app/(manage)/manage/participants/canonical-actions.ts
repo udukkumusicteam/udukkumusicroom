@@ -30,6 +30,24 @@ async function getTeam(allowed: string[] = ['admin', 'community_growth']): Promi
   return { ok: true, data: { client, userId: user.id, roles: roleSet } };
 }
 
+export type ClientSignupApproval={request_id:string;participant_id:string;user_id:string;full_name:string;email:string;requested_at:string};
+
+export async function getPendingClientSignupApprovals():Promise<Result<ClientSignupApproval[]>>{
+  const team=await getTeam(['admin']);if(!team.ok)return team;
+  const {data,error}=await team.data.client.from('client_account_approval_requests').select('request_id,participant_id,user_id,full_name,email,requested_at').eq('request_status','pending').order('requested_at',{ascending:true});
+  if(error)return{ok:false,message:'Signup approval requests could not be loaded. Apply migration 0021.'};
+  return{ok:true,data:(data??[]) as ClientSignupApproval[]};
+}
+
+export async function reviewClientSignupApproval(requestId:string,decision:'approve'|'reject',note=''):Promise<Result<{reviewed:true}>>{
+  const team=await getTeam(['admin']);if(!team.ok)return team;
+  if(!isUuid(requestId))return{ok:false,message:'Signup request could not be found.'};
+  const {data,error}=await team.data.client.rpc('review_client_account_signup',{_request_id:requestId,_decision:decision,_review_note:note.trim()||null});
+  if(error||!data)return{ok:false,message:error?.message??'Signup request could not be reviewed.'};
+  revalidatePath('/manage/participants');revalidatePath('/manage');
+  return{ok:true,data:{reviewed:true}};
+}
+
 export async function getParticipantPermissions(): Promise<Result<{ canAdminister: boolean; canManageBasics: boolean; canFacilitate: boolean }>> {
   const team = await getTeam(['admin','community_growth','facilitator']);
   if (!team.ok) return team;

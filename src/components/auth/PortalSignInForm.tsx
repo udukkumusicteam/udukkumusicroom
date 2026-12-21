@@ -57,6 +57,7 @@ export function PortalSignInForm({ audience, initialMessage = '' }: Props) {
       {message && <p className="login-message" role="alert">{message}</p>}
     </form>
     <Link className="forgot-link" href="/login/reset">Forgot password?</Link>
+    {!team&&<Link className="forgot-link" href="/login/signup">New to Udukku? Create a member account</Link>}
     {previewAvailable && team && <Link className="login-preview-link" href="/manage">Open team portal <ArrowRight size={14} /></Link>}
   </>;
 }
