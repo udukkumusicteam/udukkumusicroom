@@ -11,6 +11,7 @@ export function MemberSessionDetail({ sessionId }: { sessionId: string }) {
   const [reload, setReload] = useState(0);
   const load = useCallback(async () => setResult(await getMemberSessionDetail(sessionId)), [sessionId]);
   useEffect(() => { void load(); }, [load, reload]);
+  useEffect(() => { const refresh=()=>{if(document.visibilityState==='visible')void load()};window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}; }, [load]);
 
   if (!result) return <div className="state-panel" aria-live="polite"><div className="state-skeleton" /><p>Loading session details…</p></div>;
   if (result.status === 'not_configured') return <StateMessage title="Session details are unavailable" message="No session details are available." />;
@@ -25,6 +26,7 @@ export function MemberSessionDetail({ sessionId }: { sessionId: string }) {
     <Link className="back-link" href="/room/sessions"><ArrowLeft size={16} /> All sessions</Link>
     <section className="card session-detail-card"><div className="section-kicker">SESSION DETAILS</div><h2>{session.title}</h2><p>{formatUmrDateTime(session.starts_at)} – {formatUmrDateTime(session.ends_at, { dateStyle: undefined, timeStyle: 'short' })}</p>
       {eligibleToJoin&&<a className="sessions-secondary" href={meetingUrl!} target="_blank" rel="noopener noreferrer">Join session meeting <ExternalLink size={14}/></a>}
+      {meetingUrl&&!eligibleToJoin&&['upcoming','live'].includes(session.status)&&Date.now()<Date.parse(session.starts_at)&&<p className="micro-note">A meeting link is ready; the join button will be available at session time.</p>}
       <div className="verdict-summary"><span>Attendance status</span><strong>{attendanceLabel}</strong></div>
       {session.status === 'cancelled' || session.status === 'rescheduled' ? <p className="body-copy">Session status: {session.status}. {session.cancellation_or_change_reason || 'No reason has been recorded.'}</p> : null}
       {!attendance && <p className="body-copy">No attendance verdict is available for this session yet.</p>}
