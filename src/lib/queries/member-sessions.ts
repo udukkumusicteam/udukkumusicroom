@@ -1,6 +1,6 @@
 'use client';
 
-import { createClient } from '@/lib/supabase/browser';
+import { createClient, getBrowserUser } from '@/lib/supabase/browser';
 
 export type MemberSession = {
   session_id: string;
@@ -57,7 +57,7 @@ async function getMemberSessionRows(client: NonNullable<ReturnType<typeof create
 export async function getMemberSessions(): Promise<QueryResult<MemberSession[]>> {
   const client = createClient();
   if (!client) return { status: 'not_configured' };
-  const { data: auth, error: authError } = await client.auth.getUser();
+  const { data: auth, error: authError } = await getBrowserUser(client);
   if (authError) return { status: 'error', message: 'We could not check your sign-in. Please try again.' };
   if (!auth.user) return { status: 'signed_out' };
 
@@ -72,7 +72,7 @@ export async function getMemberSessions(): Promise<QueryResult<MemberSession[]>>
 export async function getMemberNextSession(): Promise<QueryResult<{ session: MemberSession; joinUrl: string | null } | null>> {
   const client = createClient();
   if (!client) return { status: 'not_configured' };
-  const { data: auth, error: authError } = await client.auth.getUser();
+  const { data: auth, error: authError } = await getBrowserUser(client);
   if (authError) return { status: 'error', message: 'Your next session could not be loaded.' };
   if (!auth.user) return { status: 'signed_out' };
   const participant=await getMemberParticipantId(client,auth.user.id);
@@ -90,7 +90,7 @@ export async function getMemberNextSession(): Promise<QueryResult<{ session: Mem
 export async function getMemberSessionJoinUrl(sessionId: string): Promise<QueryResult<string | null>> {
   const client = createClient();
   if (!client) return { status: 'not_configured' };
-  const { data: auth, error: authError } = await client.auth.getUser();
+  const { data: auth, error: authError } = await getBrowserUser(client);
   if (authError) return { status: 'error', message: 'Meeting details could not be loaded.' };
   if (!auth.user) return { status: 'signed_out' };
   const { data: sessionLink, error: sessionLinkError } = await client.from('participant_session_meetings')
@@ -111,7 +111,7 @@ export async function getMemberSessionJoinUrl(sessionId: string): Promise<QueryR
 export async function getMemberSessionDetail(sessionId: string): Promise<QueryResult<{ session: MemberSession; attendance: AttendanceSummary; intervals: AttendanceInterval[]; meetingUrl:string|null } | null>> {
   const client = createClient();
   if (!client) return { status: 'not_configured' };
-  const { data: auth, error: authError } = await client.auth.getUser();
+  const { data: auth, error: authError } = await getBrowserUser(client);
   if (authError) return { status: 'error', message: 'We could not check your sign-in. Please try again.' };
   if (!auth.user) return { status: 'signed_out' };
 
