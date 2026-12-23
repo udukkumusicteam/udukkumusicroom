@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, CalendarDays, Clock3, ExternalLink, RefreshCw } from 'lucide-react';
 import { getMemberNextSession, MemberSession, QueryResult } from '@/lib/queries/member-sessions';
 import { formatUmrDateTime } from '@/lib/format/dates';
+import { recordMemberJoinAttempt } from '@/lib/queries/member-sessions';
 
 type HeroData = { session: MemberSession; joinUrl: string | null } | null;
 type HeroResult = QueryResult<HeroData>;
@@ -35,7 +36,7 @@ export function NextSessionHero() {
   return <section className="next-session-hero card"><div className="next-session-heading"><div><div className="section-kicker">NEXT SESSION</div><h2>{session.title}</h2></div><span className="session-status-chip">{session.status}</span></div>
     <p className="next-session-date"><CalendarDays size={17} aria-hidden="true" />{formatUmrDateTime(session.starts_at)}</p>
     <p className="next-session-countdown"><Clock3 size={17} aria-hidden="true" />{countdown}</p>
-    {canJoin && joinUrl ? <a className="join-button" href={joinUrl} target="_blank" rel="noreferrer">Join scheduled meeting <ExternalLink size={15} /></a> : <div className="join-disabled" aria-disabled="true">{reason}</div>}
+    {canJoin && joinUrl ? <a className="join-button" href={joinUrl} target="_blank" rel="noreferrer" onClick={()=>{void recordMemberJoinAttempt(session.session_id)}}>Join scheduled meeting <ExternalLink size={15} /></a> : <div className="join-disabled" aria-disabled="true">{reason}</div>}
     <Link className="text-link" href={`/room/sessions/${session.session_id}`}>View session details <ArrowRight size={15} /></Link>
   </section>;
 }

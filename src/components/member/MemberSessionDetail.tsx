@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Check, Clock3, Copy, ExternalLink, RefreshCw } from 'lucide-react';
 import { AttendanceInterval, getMemberSessionDetail } from '@/lib/queries/member-sessions';
 import { formatUmrDateTime } from '@/lib/format/dates';
+import { recordMemberJoinAttempt } from '@/lib/queries/member-sessions';
 
 export function MemberSessionDetail({ sessionId }: { sessionId: string }) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof getMemberSessionDetail>> | null>(null);
@@ -31,7 +32,7 @@ export function MemberSessionDetail({ sessionId }: { sessionId: string }) {
   return <div className="session-detail-stack">
     <Link className="back-link" href="/room/sessions"><ArrowLeft size={16} /> All sessions</Link>
     <section className="card session-detail-card"><div className="section-kicker">SESSION DETAILS</div><h2>{session.title}</h2><p>{formatUmrDateTime(session.starts_at)} – {formatUmrDateTime(session.ends_at, { dateStyle: undefined, timeStyle: 'short' })}</p>
-      {meetingUrl&&eligibleToJoin&&<div className="member-meeting-access"><div className="member-meeting-link-row"><span>Meeting link</span><code>{meetingUrl}</code><button className="sessions-secondary" type="button" onClick={()=>void copyMeetingLink()}><Copy size={14}/>{copyStatus==='Meeting link copied.'?<><Check size={14}/>Copied</>:'Copy link'}</button></div><a className="sessions-primary" href={meetingUrl} target="_blank" rel="noopener noreferrer">Join now <ExternalLink size={14}/></a>{copyStatus&&<p className="micro-note" role="status">{copyStatus}</p>}</div>}
+      {meetingUrl&&eligibleToJoin&&<div className="member-meeting-access"><div className="member-meeting-link-row"><span>Meeting link</span><code>{meetingUrl}</code><button className="sessions-secondary" type="button" onClick={()=>void copyMeetingLink()}><Copy size={14}/>{copyStatus==='Meeting link copied.'?<><Check size={14}/>Copied</>:'Copy link'}</button></div><a className="sessions-primary" href={meetingUrl} target="_blank" rel="noopener noreferrer" onClick={()=>{void recordMemberJoinAttempt(session.session_id)}}>Join now <ExternalLink size={14}/></a>{copyStatus&&<p className="micro-note" role="status">{copyStatus}</p>}</div>}
       {!meetingUrl&&['upcoming','live'].includes(session.status)&&<p className="micro-note">The team has not added a meeting link for this session yet.</p>}
       <div className="verdict-summary"><span>Attendance status</span><strong>{attendanceLabel}</strong></div>
       {session.status === 'cancelled' || session.status === 'rescheduled' ? <p className="body-copy">Session status: {session.status}. {session.cancellation_or_change_reason || 'No reason has been recorded.'}</p> : null}
