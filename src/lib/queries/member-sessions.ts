@@ -2,6 +2,7 @@
 
 import { createClient, getBrowserUser } from '@/lib/supabase/browser';
 
+export type MemberJoinAttempt = { attempt_id:string; session_id:string; clicked_at:string };
 export type MemberSession = {
   session_id: string;
   batch_id: string;
@@ -67,6 +68,27 @@ export async function getMemberSessions(): Promise<QueryResult<MemberSession[]>>
   const result=await getMemberSessionRows(client,participant.id,auth.user.id);
   if(result.error)return{status:'error',message:'Your session schedule could not be loaded.'};
   return{status:'ready',data:result.rows};
+}
+
+export async function recordMemberJoinAttempt(sessionId:string):Promise<{ok:boolean;message?:string}>{
+  const client=createClient();
+  if(!client)return{ok:false,message:'Sign-in is unavailable.'};
+  const{error}=await client.rpc('record_member_meeting_join_attempt',{_session_id:sessionId});
+  return error?{ok:false,message:error.message}:{ok:true};
+}
+
+export async function getMemberJoinAttempts():Promise<QueryResult<MemberJoinAttempt[]>>{
+  const client=createClient();
+  if(!client)return{status:'not_configured'};
+  const{data:{user},error:authError}=await getBrowserUser(client);
+  if(authError)return{status:'error',message:'Join activity could not be loaded.'};
+  if(!user)return{status:'signed_out'};
+  const{data:participant,error:participantError}=await client.from('participants').select('participant_id').eq('auth_user_id',user.id).maybeSingle();
+  if(participantError)return{status:'error',message:'Join activity could not be loaded.'};
+  if(!participant)return{status:'ready',data:[]};
+  const{data,error}=await client.from('member_meeting_join_attempts').select('attempt_id,session_id,clicked_at').eq('participant_id',participant.participant_id).order('clicked_at',{ascending:false}).limit(500);
+  if(error)return{status:'error',message:'Join activity could not be loaded.'};
+  return{status:'ready',data:(data??[]) as MemberJoinAttempt[]};
 }
 
 export async function getMemberNextSession(): Promise<QueryResult<{ session: MemberSession; joinUrl: string | null } | null>> {
